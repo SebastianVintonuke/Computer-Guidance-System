@@ -1,0 +1,52 @@
+@use '../../lib/styles/colors' as *;
+
+$flight-page-panel-width: 340px;
+$flight-page-narrow: 760px;
+$flight-page-narrow-view-height: 42dvh;
+
+.flight-page-panel {
+	box-sizing: border-box;
+	flex: 0 0 $flight-page-panel-width;
+	border-right: 1px solid $grayscale-900;
+}
+
+// Lets the ellipsis of a long name act, instead of the name widening the panel
+.flight-page-file-name {
+	max-width: 100%;
+}
+
+.flight-page-origin,
+.flight-page-empty {
+	color: $grayscale-600;
+}
+
+.flight-page-badge {
+	border-radius: 2px;
+	background: $fiuba-institutional-palette-5;
+	color: $grayscale-950;
+	font-weight: 600;
+}
+
+.flight-page-footer {
+	border-top: 1px solid $grayscale-900;
+}
+
+// The rocket on top, and the panel scrolling in the room left under it
+@media (max-width: $flight-page-narrow) {
+	.flight-page-body {
+		flex-direction: column;
+	}
+
+	// Important because `flex-main-container` is, and here the view stops taking all the room
+	.flight-page-view {
+		order: -1;
+		flex: 0 0 $flight-page-narrow-view-height !important;
+	}
+
+	.flight-page-panel {
+		flex: 1 1 0;
+		min-height: 0;
+		border-right: none;
+		border-top: 1px solid $grayscale-900;
+	}
+}
