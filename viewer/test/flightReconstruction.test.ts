@@ -93,7 +93,18 @@ describe('reconstructFlight', () => {
 		assert.throws(() => reconstructFlight(new Uint8Array(0)), LogFormatError);
 		const headerOnly = fixture('minimal');
 		const headerSize = new DataView(headerOnly.buffer, headerOnly.byteOffset).getUint16(6, true);
-		assert.throws(() => reconstructFlight(headerOnly.subarray(0, headerSize)), /no records/);
+		assert.throws(() => reconstructFlight(headerOnly.subarray(0, headerSize)), /no records$/);
+	});
+
+	test('names the versions when a log in an older one has no records it can read', () => {
+		const older = new Uint8Array(fixture('minimal'));
+		older[4] = 0;
+		const headerSize = new DataView(older.buffer).getUint16(6, true);
+
+		assert.throws(
+			() => reconstructFlight(older.subarray(0, headerSize)),
+			/no records \(format version 0, older than the supported 1\)/
+		);
 	});
 });
 

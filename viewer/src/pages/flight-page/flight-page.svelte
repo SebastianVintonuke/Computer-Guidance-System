@@ -28,6 +28,7 @@
 		viewClock,
 		viewFlightOrigin,
 		viewLogDamage,
+		viewLogVersion,
 		viewPlaybackToggle,
 		viewSensorCards,
 		viewStageSteps,
@@ -42,6 +43,7 @@
 	const altitudeM = $derived(altitudeAt(handler.flight.altitudePoints, currentUs));
 	const origin = $derived(viewFlightOrigin(handler.flight));
 	const logDamage = $derived(viewLogDamage(handler.flight));
+	const logVersion = $derived(viewLogVersion(handler.flight));
 
 	function onSelectStage(index: number) {
 		const enteredUs = handler.flight.stages[index]?.enteredUs;
@@ -64,6 +66,10 @@
 					{/if}
 					{origin.details}
 				</p>
+
+				{#if logVersion}
+					<Notice handler={{ kind: 'warning', text: logVersion }} />
+				{/if}
 
 				{#if logDamage}
 					<Notice handler={{ kind: 'warning', text: logDamage }} />

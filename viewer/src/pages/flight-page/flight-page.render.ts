@@ -6,6 +6,7 @@ import type { Flight, SensorTrack } from '$lib/utils/flight/flightReconstruction
 import type { SensorSample } from '$lib/utils/flight/flightTimeline';
 
 import { siColumnsFor } from '../../../../tools/src/convert.ts';
+import { SUPPORTED_VERSION } from '../../../../tools/src/decoder.ts';
 import { latestSample, stateIndexAt } from '../../lib/utils/flight/flightTimeline.ts';
 import { formatNumber, formatSeconds } from '../../lib/utils/format.ts';
 
@@ -170,4 +171,12 @@ export function viewLogDamage(flight: Flight): string | undefined {
 	if (flight.discardedBytes === 0 && flight.incompleteTailBytes === 0) return undefined;
 
 	return `Log dañado: ${flight.discardedBytes} bytes descartados y ${flight.incompleteTailBytes} bytes incompletos al final.`;
+}
+
+/** The warning about a log older than what the viewer reads safely, or `undefined` if it is not */
+export function viewLogVersion(flight: Flight): string | undefined {
+	const { formatVersion } = flight.header;
+	if (formatVersion >= SUPPORTED_VERSION) return undefined;
+
+	return `Log en una versión anterior del formato (${formatVersion}; este visor lee la ${SUPPORTED_VERSION}). Sus valores pueden ser incorrectos.`;
 }

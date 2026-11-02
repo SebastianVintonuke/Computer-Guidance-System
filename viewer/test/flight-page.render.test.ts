@@ -12,6 +12,7 @@ import {
 	viewClock,
 	viewFlightOrigin,
 	viewLogDamage,
+	viewLogVersion,
 	viewPlaybackToggle,
 	viewSensorCards,
 	viewStageSteps,
@@ -163,6 +164,17 @@ describe('the rest of the page', () => {
 		assert.equal(viewLogDamage(fixtureFlight('minimal')), undefined);
 		assert.match(viewLogDamage(fixtureFlight('corrupt')) ?? '', /18 bytes descartados/);
 		assert.match(viewLogDamage(fixtureFlight('truncated')) ?? '', /9 bytes incompletos/);
+	});
+
+	test('warns about a log in an older format version, and only about that', () => {
+		const olderBytes = new Uint8Array(readFileSync(join(FIXTURES, 'minimal.BIN')));
+		olderBytes[4] = 0;
+
+		assert.equal(viewLogVersion(fixtureFlight('minimal')), undefined);
+		assert.match(
+			viewLogVersion(reconstructFlight(olderBytes)) ?? '',
+			/versión anterior.*\(0; este visor lee la 1\)/
+		);
 	});
 
 	test('a simulated log is marked as such, and a real one names its board', () => {

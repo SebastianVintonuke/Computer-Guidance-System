@@ -50,6 +50,9 @@ Sirven para ver el vuelo, no para medirlo:
 Los datos del panel son los del log, sin promediar: los últimos que hubo hasta ese momento. Si llevan más de 2 s sin renovarse,
 como la IMU en espera, el panel lo avisa.
 
+Un log de una versión anterior del formato se abre igual, con una advertencia en el panel, porque sus valores pueden ser incorrectos
+([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)). Uno de una versión más nueva se rechaza.
+
 ## Estructura
 
 Las convenciones del código están en [CLAUDE.md](CLAUDE.md).

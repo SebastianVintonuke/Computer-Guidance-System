@@ -3,6 +3,7 @@ import {
 	LogDecoder,
 	LogFormatError,
 	type LogHeader,
+	olderVersionNote,
 	type Stream
 } from '../../../../../tools/src/decoder.ts';
 import { enumLabel } from '../../../../../tools/src/format.ts';
@@ -61,7 +62,11 @@ export function reconstructFlight(bytes: Uint8Array): Flight {
 	decoder.finish();
 
 	const header = decoder.header as LogHeader;
-	if (records.length === 0) throw new LogFormatError('the log has no records');
+	if (records.length === 0) {
+		const note = olderVersionNote(header.formatVersion);
+
+		throw new LogFormatError(`the log has no records${note ? ` (${note})` : ''}`);
+	}
 
 	const converter = new SiConverter();
 	const samplesByStream = new Map<Stream, Array<SensorSample>>(
