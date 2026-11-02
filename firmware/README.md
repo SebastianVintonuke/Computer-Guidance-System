@@ -1,0 +1,108 @@
+# firmware
+
+Firmware de vuelo en C++. Es un único proyecto de PlatformIO con un env por placa. Ver
+[architecture.md](../docs/architecture.md) para las capas y sus reglas.
+
+## Estructura
+
+```
+firmware/
+├── lib/
+│   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica
+│   ├── ports/     # interfaces: IMainController, IImu, IBarometer, ILogSink, IArmInput, IParachuteOutput, IIndicator
+│   ├── cgslog/    # writer del formato de log (../log-format/SPEC.md)
+│   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor, zumbador y LED, log por consola (sd a futuro) — dependen de Arduino
+├── targets/
+│   ├── pico2/     # main.cpp y Pico2MainController: crea drivers, los conecta al core y corre el loop
+│   └── sim/       # vuelo simulado en la PC: Arduino, bus I2C y sensores falsos, y un modelo del vuelo
+└── test/          # tests nativos (Unity) de core y cgslog, con la misma estructura que lib/
+```
+
+`targets/` no se llama `boards/` porque PlatformIO reserva `boards/` para manifiestos de placas
+personalizadas.
+
+## Envs
+
+| Env | Plataforma | Para qué |
+|---|---|---|
+| `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350); env por defecto |
+| `native` | `native` | tests del código puro en la PC, sin hardware: `make test` |
+| `sim` | `native` | vuelo simulado en la PC, con el controlador y los drivers reales: `make sim` |
+
+Los comandos se corren desde la raíz del repo. Por qué esta herramienta: [ADR 0004](../docs/adr/0004-compilar-y-cargar-con-platformio-cli-y-make.md).
+
+```bash
+make build                # compila para la placa por defecto (pico2)
+make flash                # compila y carga
+make monitor              # muestra el log de la placa, decodificado
+make dev                  # carga y muestra el log
+make sim                  # simula un vuelo en la PC y muestra su log
+make size                 # uso de RAM y flash
+make test                 # tests del firmware, del decoder y del visor, sin hardware
+make flash BOARD=<env>    # lo mismo para otra placa
+```
+
+## Tests
+
+Cada archivo de `lib/` tiene su análogo en `test/`, en la misma ruta y con su propia clase:
+
+| Código | Test | Clase |
+|---|---|---|
+| `lib/core/sensors/bmp280_model.cpp` | `test/core/sensors/test_bmp280_model/test_bmp280_model.cpp` | `TestBmp280Model` |
+
+- PlatformIO solo reconoce como suite una carpeta con prefijo `test_` y compila cada suite como un programa
+  aparte. Por eso cada archivo de test va en su propia carpeta y tiene su propio `main`.
+- `test/cgslog/test_fixtures` regenera los archivos de `log-format/fixtures/` en cada `make test`.
+- Los tests son métodos `static` de la clase, porque `RUN_TEST` de Unity recibe punteros a función. `run()` los
+  ejecuta todos.
+
+## Ver el log
+
+Con `SerialLogSink`, el puerto USB lleva solo los bytes del log, y `make monitor` los muestra como texto con el
+[decoder](../tools/README.md). El firmware no imprime nada más: todo lo que importa está en el log.
+
+La placa espera hasta 30 s a que se abra el puerto, para no perder el header. Si no se abre a tiempo, el log queda cerrado
+y no se puede armar: hay que reiniciar la placa con `make monitor` corriendo. A tasa completa son unas 135 líneas por
+segundo, así que para mirar algo puntual conviene [filtrar con un pipe](../tools/README.md#ver-una-placa-en-vivo).
+
+## Simular un vuelo
+
+`make sim` corre un vuelo completo en la PC, en menos de un segundo, y muestra su log con el decoder:
+
+```bash
+make sim | grep -E ' (state|calib) '                        # solo los eventos
+make sim SEED=7                                             # otro ruido de los sensores
+firmware/.pio/build/sim/program > vuelo.BIN                 # guarda el log, para decodificarlo después
+firmware/.pio/build/sim/program | cgs decode - --out vuelo/ # un CSV por stream
+```
+
+Corre el mismo `Pico2MainController`, los mismos drivers, la misma máquina de estados y el mismo `cgslog` que la placa. Lo
+único falso es lo que está debajo de los drivers: la API de Arduino, el bus I2C y los registros de los sensores. El tiempo
+es virtual, así que el resultado es siempre el mismo para una misma semilla. El log dice `"target":"sim"` en su header, para
+no confundirlo con un vuelo real.
+
+| Momento | Qué pasa |
+|---|---|
+| 0 s | Encendido, con el interruptor abierto |
+| 5 s | Se cierra el interruptor de armado |
+| 15 s | Se enciende el motor: 80 N durante 1,8 s |
+| unos 24,7 s | Apogeo, a unos 425 m |
+| unos 25,5 s | El firmware detecta el apogeo y ordena abrir el paracaídas de estabilización. Baja a unos 20 m/s |
+| unos 40 s | A unos 150 m, ordena abrir el principal. Baja a unos 6 m/s |
+| unos 65 s | Aterriza y queda acostado. La simulación termina 20 s después |
+
+Los paracaídas se abren solo si el firmware lo ordena, a través de `IParachuteOutput`: sin la orden, el cohete cae sin frenar. Al
+final, por stderr, sale lo que pasó realmente en el modelo, para compararlo con lo que detectó el firmware. Un test de
+`make test` hace esa comparación ([sim.test.ts](../tools/test/sim.test.ts)).
+
+**Qué no demuestra:** el cohete es inventado y su vuelo es vertical. No modela el filtro del barómetro ni picos de presión,
+ni los tiempos reales del bus o de escribir el log, y no reemplaza las pruebas en la placa con los sensores reales.
+
+## Reglas
+
+- `core`, `ports` y `cgslog` **no incluyen `Arduino.h`** y tienen que compilar en `native`.
+- Sin `new`/`malloc` ni excepciones en el core. Solo `float`, nunca `double`.
+- El tiempo se inyecta (`uint32_t` en µs). El core no llama a `millis()`/`micros()`.
+- **Log:** `main.cpp` elige la implementación de `ILogSink` ([ADR 0006](../docs/adr/0006-microsd-para-el-log-y-no-flash-interna.md)). Hoy es `SerialLogSink`,
+  para el banco. La microSD se agregará con la librería SdFat, que ya incluye `arduino-pico`.
+- **Sensores:** los drivers del MPU6050 y del BMP280 son propios y mínimos, porque hacen falta los datos crudos y la calibración, que las librerías genéricas suelen esconder.
