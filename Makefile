@@ -53,6 +53,7 @@ size:
 	$(PIO_RUN) -t size
 
 test: viewer/node_modules
+	python3 shared/generate_constants.py --check
 	$(PIO) test -d firmware -e native
 	$(PIO) run -d firmware -e sim -s
 	npm --prefix tools test --silent

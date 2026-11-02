@@ -1,0 +1,74 @@
+// The single source of the project's shared constants. See docs/adr/0008-una-sola-fuente-para-las-constantes.md
+//
+// After editing it, regenerate with: python3 shared/generate_constants.py
+// Compiling the firmware also does it, and make test fails if the TypeScript copy is stale.
+//
+// Each entry has the C++ type of its value. Units go at the end of the name.
+{
+	// The log container, as specified in log-format/SPEC.md. Change that document in the same commit.
+	"log_format": {
+		"magic": { "type": "string", "value": "CGSL" },
+		"format_version": { "type": "uint16_t", "value": 1 },
+		"preamble_size": { "type": "size_t", "value": 8 },
+		// The header takes whole sectors of an SD card, so that records start aligned.
+		"sector_size": { "type": "size_t", "value": 512 },
+		// 0xA5.
+		"sync_byte": { "type": "uint8_t", "value": 165 },
+		// CRC-8/SMBUS. 0x07.
+		"crc8_polynomial": { "type": "uint8_t", "value": 7 },
+	},
+
+	// From the datasheets. Conversions must match between the firmware and the decoder.
+	"sensors": {
+		// Full scale of each range, in the order of the MPU6050's range registers.
+		"mpu6050_accel_fs_g": { "type": "uint16_t[]", "value": [2, 4, 8, 16] },
+		"mpu6050_accel_lsb_per_g": { "type": "float[]", "value": [16384.0, 8192.0, 4096.0, 2048.0] },
+		"mpu6050_gyro_fs_dps": { "type": "uint16_t[]", "value": [250, 500, 1000, 2000] },
+		"mpu6050_gyro_lsb_per_dps": { "type": "float[]", "value": [131.0, 65.5, 32.8, 16.4] },
+		// 0x80000: what the BMP280 returns for a measurement it skipped.
+		"bmp280_skipped_measurement": { "type": "uint32_t", "value": 524288 },
+	},
+
+	"physics": {
+		"standard_gravity_ms2": { "type": "float", "value": 9.80665 },
+		// Barometric formula: scale * (1 - (p / p0) ^ (1 / divisor)).
+		"barometric_scale_m": { "type": "float", "value": 44330.0 },
+		"barometric_exponent_divisor": { "type": "float", "value": 5.255 },
+	},
+
+	// Default parameters of the state machine, explained in docs/state-machine.md. These are provisional, to be adjusted with
+	// bench tests. Every log records the ones it flew with, so they are firmware-only: a reader takes them from the log.
+	"flight": {
+		"arm_debounce_ms": { "type": "uint32_t", "value": 200 },
+		"calib_ms": { "type": "uint32_t", "value": 2000 },
+		"launch_g": { "type": "float", "value": 3.0 },
+		"launch_ms": { "type": "uint32_t", "value": 100 },
+		"launch_alt_m": { "type": "float", "value": 20.0 },
+		"apogee_lockout_ms": { "type": "uint32_t", "value": 3000 },
+		"apogee_drop_m": { "type": "float", "value": 2.0 },
+		"apogee_samples": { "type": "uint32_t", "value": 5 },
+		"apogee_timeout_ms": { "type": "uint32_t", "value": 25000 },
+		"main_alt_m": { "type": "float", "value": 150.0 },
+		"main_delay_ms": { "type": "uint32_t", "value": 1000 },
+		"main_samples": { "type": "uint32_t", "value": 5 },
+		"main_timeout_ms": { "type": "uint32_t", "value": 30000 },
+		"landed_alt_m": { "type": "float", "value": 2.0 },
+		"landed_window_ms": { "type": "uint32_t", "value": 5000 },
+		"landed_accel_tolerance_g": { "type": "float", "value": 0.2 },
+		"landed_timeout_ms": { "type": "uint32_t", "value": 600000 },
+	},
+
+	// Time between samples of each stream, by state. 0 means the stream is off. Firmware-only, like "flight".
+	"rates": {
+		"powered_on_imu_period_us": { "type": "uint32_t", "value": 100000 },
+		"powered_on_baro_period_us": { "type": "uint32_t", "value": 200000 },
+		"powered_on_status_period_us": { "type": "uint32_t", "value": 1000000 },
+		// From ARMED until landing.
+		"full_imu_period_us": { "type": "uint32_t", "value": 10000 },
+		"full_baro_period_us": { "type": "uint32_t", "value": 40000 },
+		"full_status_period_us": { "type": "uint32_t", "value": 100000 },
+		"waiting_imu_period_us": { "type": "uint32_t", "value": 0 },
+		"waiting_baro_period_us": { "type": "uint32_t", "value": 1000000 },
+		"waiting_status_period_us": { "type": "uint32_t", "value": 1000000 },
+	},
+}

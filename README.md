@@ -47,6 +47,7 @@ make help      # el resto de los comandos
 ├── firmware/      proyecto PlatformIO: core puro, puertos, drivers, targets
 ├── tools/         herramientas TypeScript
 ├── viewer/        visor web de vuelos
+├── shared/        constantes compartidas entre sistemas
 └── hardware/      componentes, conexiones, esquemáticos
 ```
 
