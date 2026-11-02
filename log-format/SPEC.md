@@ -178,7 +178,7 @@ a5 01 40 42 0f 00 00 00 00 00 00 08 00 00 00 00 a4 00 4e
 ## 7. Reglas del lector
 
 1. Verificar el magic y `format_version`. Si la versión es mayor a la conocida, rechazar el archivo con un
-   mensaje claro.
+   mensaje claro. Si es menor, intentar leerlo y advertirlo de forma visible (sección 8).
 2. Parsear el JSON hasta el primer `'\0'` e ignorar el relleno.
 3. Para cada registro: leer el byte de sync y el `stream_id`, tomar N bytes según el descriptor y verificar el
    CRC.
@@ -195,7 +195,9 @@ siguiente sea un id válido **y** que el CRC coincida, lo que es poco probable (
 - `format_version` cambia **solo si cambia el contenedor**: preámbulo, framing, CRC o tipos.
 - Agregar streams, campos a un stream o claves al JSON **no** cambia la versión, porque el archivo se describe
   a sí mismo.
-- Los decoders deben poder leer todas las versiones anteriores.
+- Un decoder lee con seguridad solo su versión. Una versión anterior se intenta leer con las reglas actuales, con una advertencia, y el
+  resultado no está garantizado: un cambio de significado puede pasar el CRC y dar valores incorrectos. Si no se puede leer, el error
+  nombra las dos versiones. Para una lectura exacta se usa el decoder del commit de esa versión ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)).
 - Cada cambio de formato actualiza esta spec y los fixtures en el mismo commit.
 
 ## 9. Streams de la etapa 1
