@@ -1,0 +1,170 @@
+// ---------------------------- Text align -----------------------------
+
+.text-align-start {
+	text-align: start !important;
+}
+
+.text-align-center {
+	text-align: center !important;
+}
+
+.text-align-end {
+	text-align: end !important;
+}
+
+// -------------------------- Text transform ---------------------------
+
+.text-transform-none {
+	text-transform: none !important;
+}
+
+.text-transform-capitalize {
+	text-transform: capitalize !important;
+}
+
+.text-transform-lowercase {
+	text-transform: lowercase !important;
+}
+
+.text-transform-uppercase {
+	text-transform: uppercase !important;
+}
+
+// -------------------------- Text decoration --------------------------
+
+.text-decoration-none {
+	text-decoration: none !important;
+}
+
+.text-decoration-underline {
+	text-decoration: underline !important;
+}
+
+.text-decoration-line-through {
+	text-decoration: line-through !important;
+}
+
+.text-decoration-solid {
+	text-decoration: solid !important;
+}
+
+.text-decoration-double {
+	text-decoration: double !important;
+}
+
+.text-decoration-dashed {
+	text-decoration: dashed !important;
+}
+
+.text-decoration-dotted {
+	text-decoration: dotted !important;
+}
+
+.text-decoration-wavy {
+	text-decoration: wavy !important;
+}
+
+// ---------------------------- White space ----------------------------
+
+.white-space-normal {
+	white-space: normal !important;
+}
+
+.white-space-nowrap {
+	white-space: nowrap !important;
+}
+
+.white-space-pre {
+	white-space: pre !important;
+}
+
+.white-space-pre-wrap {
+	white-space: pre-wrap !important;
+}
+
+// --------------------------- Overflow wrap ---------------------------
+
+.overflow-wrap-normal {
+	overflow-wrap: normal !important;
+}
+
+.overflow-wrap-break-word {
+	overflow-wrap: break-word !important;
+}
+
+// --------------------------- Text overflow ---------------------------
+
+.text-overflow-clip {
+	text-overflow: clip !important;
+}
+
+.text-overflow-ellipsis {
+	text-overflow: ellipsis !important;
+}
+
+.text-ellipsis {
+	overflow: hidden !important;
+	white-space: nowrap !important;
+	text-overflow: ellipsis !important;
+}
+
+// ---------------------------- Tabular nums ---------------------------
+
+// Digits of a same width, so a number that changes does not shake what surrounds it
+.tabular-nums {
+	font-variant-numeric: tabular-nums !important;
+}
+
+// -------------------------- Visually hidden --------------------------
+
+.visually-hidden {
+	position: absolute !important;
+	clip: rect(0, 0, 0, 0) !important;
+	width: 1px !important;
+	height: 1px !important;
+	margin: -1px !important;
+	padding: 0 !important;
+	border: 0 !important;
+	overflow: hidden !important;
+	white-space: nowrap !important;
+}
+
+// ------------------------------ Cursor -------------------------------
+
+.cursor-default {
+	cursor: default !important;
+}
+
+.cursor-pointer {
+	cursor: pointer !important;
+}
+
+.cursor-not-allowed {
+	cursor: not-allowed !important;
+}
+
+.cursor-wait {
+	cursor: wait !important;
+}
+
+.cursor-help {
+	cursor: help !important;
+}
+
+.cursor-copy {
+	cursor: copy !important;
+}
+
+.cursor-grab {
+	cursor: grab !important;
+}
+
+.cursor-grabbing {
+	cursor: grabbing !important;
+}
+
+// -------------------------- Pointer events ---------------------------
+
+.pointer-events-none {
+	pointer-events: none !important;
+}

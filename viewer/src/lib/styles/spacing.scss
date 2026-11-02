@@ -1,0 +1,254 @@
+// --------------------------- Spacing scale ---------------------------
+
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+$spacing-2xl: 48px;
+
+// ------------------------------ Padding ------------------------------
+
+.padd-xs {
+	padding: $spacing-xs;
+}
+
+.padd-sm {
+	padding: $spacing-sm;
+}
+
+.padd-md {
+	padding: $spacing-md;
+}
+
+.padd-lg {
+	padding: $spacing-lg;
+}
+
+.padd-xl {
+	padding: $spacing-xl;
+}
+
+.padd-2xl {
+	padding: $spacing-2xl;
+}
+
+.padd-x-xs {
+	padding-left: $spacing-xs;
+	padding-right: $spacing-xs;
+}
+
+.padd-x-sm {
+	padding-left: $spacing-sm;
+	padding-right: $spacing-sm;
+}
+
+.padd-x-md {
+	padding-left: $spacing-md;
+	padding-right: $spacing-md;
+}
+
+.padd-x-lg {
+	padding-left: $spacing-lg;
+	padding-right: $spacing-lg;
+}
+
+.padd-x-xl {
+	padding-left: $spacing-xl;
+	padding-right: $spacing-xl;
+}
+
+.padd-x-2xl {
+	padding-left: $spacing-2xl;
+	padding-right: $spacing-2xl;
+}
+
+.padd-y-xs {
+	padding-top: $spacing-xs;
+	padding-bottom: $spacing-xs;
+}
+
+.padd-y-sm {
+	padding-top: $spacing-sm;
+	padding-bottom: $spacing-sm;
+}
+
+.padd-y-md {
+	padding-top: $spacing-md;
+	padding-bottom: $spacing-md;
+}
+
+.padd-y-lg {
+	padding-top: $spacing-lg;
+	padding-bottom: $spacing-lg;
+}
+
+.padd-y-xl {
+	padding-top: $spacing-xl;
+	padding-bottom: $spacing-xl;
+}
+
+.padd-y-2xl {
+	padding-top: $spacing-2xl;
+	padding-bottom: $spacing-2xl;
+}
+
+// ------------------------------ Margin -------------------------------
+
+.marg-xs {
+	margin: $spacing-xs;
+}
+
+.marg-sm {
+	margin: $spacing-sm;
+}
+
+.marg-md {
+	margin: $spacing-md;
+}
+
+.marg-lg {
+	margin: $spacing-lg;
+}
+
+.marg-xl {
+	margin: $spacing-xl;
+}
+
+.marg-2xl {
+	margin: $spacing-2xl;
+}
+
+.marg-x-xs {
+	margin-left: $spacing-xs;
+	margin-right: $spacing-xs;
+}
+
+.marg-x-sm {
+	margin-left: $spacing-sm;
+	margin-right: $spacing-sm;
+}
+
+.marg-x-md {
+	margin-left: $spacing-md;
+	margin-right: $spacing-md;
+}
+
+.marg-x-lg {
+	margin-left: $spacing-lg;
+	margin-right: $spacing-lg;
+}
+
+.marg-x-xl {
+	margin-left: $spacing-xl;
+	margin-right: $spacing-xl;
+}
+
+.marg-x-2xl {
+	margin-left: $spacing-2xl;
+	margin-right: $spacing-2xl;
+}
+
+.marg-y-xs {
+	margin-top: $spacing-xs;
+	margin-bottom: $spacing-xs;
+}
+
+.marg-y-sm {
+	margin-top: $spacing-sm;
+	margin-bottom: $spacing-sm;
+}
+
+.marg-y-md {
+	margin-top: $spacing-md;
+	margin-bottom: $spacing-md;
+}
+
+.marg-y-lg {
+	margin-top: $spacing-lg;
+	margin-bottom: $spacing-lg;
+}
+
+.marg-y-xl {
+	margin-top: $spacing-xl;
+	margin-bottom: $spacing-xl;
+}
+
+.marg-y-2xl {
+	margin-top: $spacing-2xl;
+	margin-bottom: $spacing-2xl;
+}
+
+// ------------------------------- Gaps --------------------------------
+
+.gap-xs {
+	gap: $spacing-xs;
+}
+
+.gap-sm {
+	gap: $spacing-sm;
+}
+
+.gap-md {
+	gap: $spacing-md;
+}
+
+.gap-lg {
+	gap: $spacing-lg;
+}
+
+.gap-xl {
+	gap: $spacing-xl;
+}
+
+.gap-2xl {
+	gap: $spacing-2xl;
+}
+
+.gap-x-xs {
+	column-gap: $spacing-xs;
+}
+
+.gap-x-sm {
+	column-gap: $spacing-sm;
+}
+
+.gap-x-md {
+	column-gap: $spacing-md;
+}
+
+.gap-x-lg {
+	column-gap: $spacing-lg;
+}
+
+.gap-x-xl {
+	column-gap: $spacing-xl;
+}
+
+.gap-x-2xl {
+	column-gap: $spacing-2xl;
+}
+
+.gap-y-xs {
+	row-gap: $spacing-xs;
+}
+
+.gap-y-sm {
+	row-gap: $spacing-sm;
+}
+
+.gap-y-md {
+	row-gap: $spacing-md;
+}
+
+.gap-y-lg {
+	row-gap: $spacing-lg;
+}
+
+.gap-y-xl {
+	row-gap: $spacing-xl;
+}
+
+.gap-y-2xl {
+	row-gap: $spacing-2xl;
+}

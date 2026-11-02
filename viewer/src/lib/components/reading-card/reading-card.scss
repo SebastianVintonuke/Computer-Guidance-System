@@ -1,0 +1,22 @@
+@use '../../styles/colors' as *;
+
+// Two columns: each label against the left edge, and its value against the right one
+.reading-card-readings {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 2px 12px;
+}
+
+.reading-card-label {
+	color: $grayscale-600;
+}
+
+.reading-card-note {
+	color: $grayscale-600;
+}
+
+.reading-card-note-warning {
+	padding: 2px 4px;
+	background: $fiuba-institutional-palette-5;
+	color: $grayscale-950;
+}

@@ -1,0 +1,68 @@
+@use 'sass:color';
+
+@use 'colors' as *;
+@use 'font' as *;
+@use 'layout' as *;
+@use 'spacing' as *;
+@use 'text' as *;
+
+// ------------------------------- Base --------------------------------
+
+body {
+	background: $grayscale-white;
+	color: $grayscale-950;
+	font-family: $font-family-body;
+	font-size: 16px;
+	font-weight: 400;
+	line-height: $line-height-body;
+}
+
+// What the design system spaces with its own classes starts from nothing
+h1,
+h2,
+h3,
+p,
+ol,
+dl,
+dd {
+	margin: 0;
+	padding: 0;
+}
+
+ol {
+	list-style: none;
+}
+
+// The application root fills the viewport, and is itself a flex container
+#app {
+	display: flex;
+	height: 100dvh;
+}
+
+hr {
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-top: 1px solid $grayscale-950;
+}
+
+// ------------------------------ Borders ------------------------------
+
+.border {
+	border: 1px solid $grayscale-900;
+}
+
+// ---------------------------- Backgrounds ----------------------------
+
+$background-graph-paper-size: 24px;
+$background-graph-paper-line: color.change($grayscale-950, $alpha: 0.03);
+
+// Faint graph paper: the backdrop for anything laid out on a plane, drawings included
+.background-graph-paper {
+	background-color: $grayscale-50;
+	background-size: $background-graph-paper-size $background-graph-paper-size;
+	background-image:
+		linear-gradient(to right, $background-graph-paper-line 1px, transparent 1px),
+		linear-gradient(to bottom, $background-graph-paper-line 1px, transparent 1px);
+}

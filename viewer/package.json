@@ -1,0 +1,42 @@
+{
+	"name": "cgs-viewer",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Web viewer for the Computer Guidance System",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview",
+		"check": "svelte-check",
+		"lint": "prettier --check . && eslint .",
+		"format": "eslint --fix . && prettier --write .",
+		"test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\""
+	},
+	"dependencies": {
+		"material-symbols": "^0.47.6",
+		"three": "^0.187.0"
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@types/node": "^24.0.0",
+		"@types/three": "^0.187.0",
+		"eslint": "^10.14.0",
+		"eslint-config-prettier": "^10.1.8",
+		"eslint-plugin-simple-import-sort": "^12.1.1",
+		"eslint-plugin-svelte": "^3.23.1",
+		"globals": "^17.14.0",
+		"prettier": "^3.9.10",
+		"prettier-plugin-svelte": "^4.1.1",
+		"sass": "^1.107.1",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.7",
+		"typescript": "^5.8.0",
+		"typescript-eslint": "^8.72.1",
+		"vite": "^8.3.5"
+	}
+}

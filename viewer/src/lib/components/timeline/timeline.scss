@@ -1,0 +1,30 @@
+@use '../../styles/colors' as *;
+
+$timeline-height: 28px;
+$timeline-thumb-size: 16px;
+$timeline-mark-width: 2px;
+
+.timeline {
+	height: $timeline-height;
+}
+
+.timeline-input {
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	background: none;
+	accent-color: $fiuba-institutional-palette-1;
+}
+
+// The center of the thumb never reaches the ends of the track, so the marks follow its range
+.timeline-mark {
+	top: 2px;
+	bottom: 2px;
+	left: calc(
+		$timeline-thumb-size / 2 + var(--timeline-mark-position, 0) * (100% - $timeline-thumb-size)
+	);
+	width: $timeline-mark-width;
+	margin-left: calc(-1 * $timeline-mark-width / 2);
+	background: $fiuba-institutional-palette-1;
+}

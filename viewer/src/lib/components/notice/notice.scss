@@ -1,0 +1,18 @@
+@use '../../styles/colors' as *;
+
+// The text stays dark: neither color of the palette reads well as text on white
+.notice {
+	border: 1px solid;
+	border-radius: 2px;
+	color: $grayscale-950;
+}
+
+.notice-warning {
+	border-color: $fiuba-institutional-palette-4;
+	background: $fiuba-institutional-palette-5;
+}
+
+.notice-error {
+	border-color: $fiuba-custom-palette-7;
+	background: $grayscale-white;
+}

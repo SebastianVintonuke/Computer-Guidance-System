@@ -1,0 +1,76 @@
+@use '../../styles/colors' as *;
+
+$stepper-marker-size: 28px;
+$stepper-line-width: 2px;
+// The button's own padding, which the line has to clear to run under the middle of the marker
+$stepper-button-padding-x: 8px;
+$stepper-button-padding-y: 4px;
+
+// The line that joins each step with the next one
+.stepper-item:not(:last-child)::after {
+	content: '';
+	position: absolute;
+	left: calc($stepper-button-padding-x + ($stepper-marker-size - $stepper-line-width) / 2);
+	top: calc($stepper-button-padding-y + $stepper-marker-size);
+	bottom: -$stepper-button-padding-y;
+	width: $stepper-line-width;
+	background: $grayscale-100;
+}
+
+.stepper-item-done:not(:last-child)::after {
+	background: $fiuba-institutional-palette-2;
+}
+
+.stepper-button {
+	width: 100%;
+	border: none;
+	border-radius: 2px;
+	background: none;
+	color: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: background-color 0.15s;
+}
+
+.stepper-button:hover:not(:disabled) {
+	background: $grayscale-100;
+}
+
+.stepper-button:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.stepper-marker {
+	box-sizing: border-box;
+	z-index: 1;
+	width: $stepper-marker-size;
+	height: $stepper-marker-size;
+	border: $stepper-line-width solid $grayscale-500;
+	border-radius: 50%;
+	background: $grayscale-white;
+	color: $grayscale-600;
+}
+
+.stepper-item-done .stepper-marker {
+	border-color: $fiuba-institutional-palette-2;
+	color: $fiuba-institutional-palette-1;
+}
+
+.stepper-item-current .stepper-marker {
+	border-color: $fiuba-institutional-palette-1;
+	background: $fiuba-institutional-palette-1;
+	color: $grayscale-white;
+}
+
+.stepper-marker-icon {
+	font-size: 16px;
+}
+
+.stepper-item-current .stepper-title {
+	font-weight: 700;
+}
+
+.stepper-detail {
+	color: $grayscale-600;
+}

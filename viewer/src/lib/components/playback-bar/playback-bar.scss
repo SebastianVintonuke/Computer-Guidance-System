@@ -1,0 +1,29 @@
+@use '../../styles/colors' as *;
+
+$playback-bar-max-width: 760px;
+$playback-bar-narrow: 480px;
+
+.playback-bar {
+	width: min($playback-bar-max-width, 100%);
+	margin: 0 auto;
+}
+
+.playback-bar-clock {
+	color: $grayscale-600;
+}
+
+// The timeline takes a row of its own, under the button and the clock
+@media (max-width: $playback-bar-narrow) {
+	.playback-bar {
+		flex-wrap: wrap;
+	}
+
+	.playback-bar .timeline {
+		order: 3;
+		flex-basis: 100%;
+	}
+
+	.playback-bar-clock {
+		margin-left: auto;
+	}
+}

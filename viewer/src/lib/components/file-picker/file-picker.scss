@@ -1,0 +1,24 @@
+@use '../../styles/colors' as *;
+
+.file-picker {
+	display: inline-block;
+	border: 1px solid $grayscale-900;
+	border-radius: 2px;
+	background: $grayscale-white;
+	color: $grayscale-950;
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+}
+
+.file-picker:hover,
+.file-picker:focus-within {
+	color: $grayscale-white;
+	background: $grayscale-950;
+}
+
+.file-picker-prominent {
+	border-color: $fiuba-institutional-palette-1;
+	background: $fiuba-institutional-palette-1;
+	color: $grayscale-white;
+}

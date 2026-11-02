@@ -1,0 +1,33 @@
+@use '../../styles/colors' as *;
+
+.button-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border: 1px solid $grayscale-900;
+	border-radius: 2px;
+	background: $grayscale-white;
+	color: $grayscale-950;
+	cursor: pointer;
+	transition:
+		background-color 0.15s,
+		color 0.15s,
+		border-color 0.15s;
+}
+
+.button-icon:hover:not(:disabled) {
+	color: $grayscale-white;
+	background: $grayscale-950;
+}
+
+.button-icon:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+
+.button-icon-icon {
+	font-size: 20px;
+}
