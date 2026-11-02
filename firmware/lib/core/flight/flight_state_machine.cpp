@@ -3,15 +3,15 @@
 #include <math.h>
 
 #include "flight/altitude.h"
+#include "units.h"
 
 namespace flight {
 namespace {
 
 constexpr float kStandardGravity = 9.80665f;
-constexpr uint32_t kUsPerMs = 1000;
 
 bool hasElapsed(uint32_t now_us, uint32_t start_us, uint32_t duration_ms) {
-	return now_us - start_us >= duration_ms * kUsPerMs;
+	return now_us - start_us >= duration_ms * units::kUsPerMs;
 }
 
 void addToMean(float& mean, float value, uint32_t count) { mean += (value - mean) / count; }
@@ -21,11 +21,14 @@ void addToMean(float& mean, float value, uint32_t count) { mean += (value - mean
 Rates ratesFor(State state) {
 	switch (state) {
 		case State::PoweredOn:
-			return {100000, 200000, 1000000};
+			return {constants::rates::kPoweredOnImuPeriodUs, constants::rates::kPoweredOnBaroPeriodUs,
+			        constants::rates::kPoweredOnStatusPeriodUs};
 		case State::Waiting:
-			return {0, 1000000, 1000000};
+			return {constants::rates::kWaitingImuPeriodUs, constants::rates::kWaitingBaroPeriodUs,
+			        constants::rates::kWaitingStatusPeriodUs};
 		default:
-			return {10000, 40000, 100000};
+			return {constants::rates::kFullImuPeriodUs, constants::rates::kFullBaroPeriodUs,
+			        constants::rates::kFullStatusPeriodUs};
 	}
 }
 

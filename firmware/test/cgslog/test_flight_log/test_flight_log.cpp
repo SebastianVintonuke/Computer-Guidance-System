@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include <unity.h>
 
@@ -18,6 +19,7 @@ class TestFlightLog {
 	public:
 		static void run() {
 			RUN_TEST(headerFillsFourSectors);
+			RUN_TEST(headerDeclaresFullRates);
 			RUN_TEST(headerDeclaresSetup);
 			RUN_TEST(headerConvertsRegisterFields);
 			RUN_TEST(beginFailsIfSinkFails);
@@ -64,6 +66,23 @@ class TestFlightLog {
 			TEST_ASSERT_EQUAL_size_t(kHeaderSize, sink.size);
 			TEST_ASSERT_EQUAL_HEX8(0x00, sink.bytes[6]);
 			TEST_ASSERT_EQUAL_HEX8(0x08, sink.bytes[7]);
+		}
+
+		static void assertDeclaresRate(const char* json, uint32_t period_us) {
+			char expected[32];
+			snprintf(expected, sizeof(expected), "\"rate_hz\":%lu,", 1000000UL / period_us);
+			TEST_ASSERT_NOT_NULL_MESSAGE(strstr(json, expected), expected);
+		}
+
+		static void headerDeclaresFullRates() {
+			MemoryLogSink sink;
+			FlightLog log(sink);
+			log.begin(setup());
+			const char* json = jsonOf(sink);
+			const flight::Rates full = flight::ratesFor(State::Armed);
+			assertDeclaresRate(json, full.imu_period_us);
+			assertDeclaresRate(json, full.baro_period_us);
+			assertDeclaresRate(json, full.status_period_us);
 		}
 
 		static void headerDeclaresSetup() {

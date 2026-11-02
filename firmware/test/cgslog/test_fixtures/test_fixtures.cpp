@@ -40,6 +40,29 @@ class TestFixtures {
 			"{\"stream\":\"calib\",\"t\":1040000,\"gx_bias\":165,\"gy_bias\":-2,\"gz_bias\":3,\"p0_pa\":"
 			"101325}";
 
+		// Its own values, so that adjusting the firmware's defaults does not change the reference files.
+		static flight::Config flightConfig() {
+			flight::Config config;
+			config.arm_debounce_ms = 200;
+			config.calib_ms = 2000;
+			config.launch_g = 3.0f;
+			config.launch_ms = 100;
+			config.launch_alt_m = 20.0f;
+			config.apogee_lockout_ms = 3000;
+			config.apogee_drop_m = 2.0f;
+			config.apogee_samples = 5;
+			config.apogee_timeout_ms = 25000;
+			config.main_alt_m = 150.0f;
+			config.main_delay_ms = 1000;
+			config.main_samples = 5;
+			config.main_timeout_ms = 30000;
+			config.landed_alt_m = 2.0f;
+			config.landed_window_ms = 5000;
+			config.landed_accel_tolerance_g = 0.2f;
+			config.landed_timeout_ms = 600000;
+			return config;
+		}
+
 		static LogSetup setup() {
 			LogSetup log_setup = {};
 			log_setup.fw_name = "cgs";
@@ -51,6 +74,7 @@ class TestFixtures {
 			log_setup.baro_address = 0x76;
 			log_setup.baro_calibration = {27504, 26435, -1000, 36477, -10685, 3024,
 			                              2855,  140,   -7,    15500, -14600, 6000};
+			log_setup.flight_config = flightConfig();
 			return log_setup;
 		}
 

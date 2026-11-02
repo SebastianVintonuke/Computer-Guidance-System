@@ -573,6 +573,10 @@ class TestFlightStateMachine {
 			TEST_ASSERT_EQUAL_UINT8(6, State::Waiting);
 			TEST_ASSERT_EQUAL_UINT8(9, Reason::LandedTimeout);
 			TEST_ASSERT_EQUAL_UINT8(11, Reason::MainTimeout);
+
+			// A value after the last one would be missing from the log's enums.
+			TEST_ASSERT_EQUAL_STRING("", flight::stateName(static_cast<State>(flight::kStateCount)));
+			TEST_ASSERT_EQUAL_STRING("", flight::reasonName(static_cast<Reason>(flight::kReasonCount)));
 		}
 };
 

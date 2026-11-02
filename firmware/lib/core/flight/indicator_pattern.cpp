@@ -1,9 +1,9 @@
 #include "flight/indicator_pattern.h"
 
+#include "units.h"
+
 namespace flight {
 namespace {
-
-constexpr uint32_t kUsPerMs = 1000;
 
 /// A group of beeps that repeats.
 struct Pattern {
@@ -37,7 +37,7 @@ Pattern patternFor(State state, bool self_test_ok) {
 
 bool indicatorOn(State state, bool self_test_ok, uint32_t t_us) {
 	const Pattern pattern = patternFor(state, self_test_ok);
-	const uint32_t position_ms = (t_us / kUsPerMs) % pattern.period_ms;
+	const uint32_t position_ms = (t_us / units::kUsPerMs) % pattern.period_ms;
 	const uint32_t beep_ms = pattern.on_ms + pattern.gap_ms;
 	if (position_ms >= beep_ms * pattern.beeps) return false;
 	return position_ms % beep_ms < pattern.on_ms;

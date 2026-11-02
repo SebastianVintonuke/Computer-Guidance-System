@@ -5,6 +5,7 @@
 #include <initializer_list>
 
 #include "json_writer.h"
+#include "units.h"
 
 namespace cgslog {
 namespace {
@@ -14,9 +15,6 @@ constexpr uint8_t kBaroStream = 2;
 constexpr uint8_t kStateStream = 3;
 constexpr uint8_t kStatusStream = 4;
 constexpr uint8_t kCalibStream = 5;
-
-constexpr int kStateCount = 7;
-constexpr int kReasonCount = 12;
 
 // Payloads as declared in the "fields" of each stream. Both supported chips are little-endian.
 struct __attribute__((packed)) ImuPayload {
@@ -51,6 +49,9 @@ struct __attribute__((packed)) CalibPayload {
 };
 static_assert(sizeof(CalibPayload) == 14, "calib fields");
 
+// The rate streams declare is their highest one, as section 4 of the spec defines it.
+int32_t fullRateHz(uint32_t period_us) { return static_cast<int32_t>(units::kUsPerS / period_us); }
+
 void integerMember(JsonWriter& json, const char* name, int32_t value) {
 	json.key(name);
 	json.integer(value);
@@ -79,7 +80,7 @@ void writeImuStream(JsonWriter& json, const LogSetup& setup) {
 
 	streamStart(json, kImuStream, "imu0", "t:u32,ax:i16,ay:i16,az:i16,gx:i16,gy:i16,gz:i16");
 	stringMember(json, "model", "MPU6050");
-	integerMember(json, "rate_hz", 100);
+	integerMember(json, "rate_hz", fullRateHz(flight::ratesFor(flight::State::Armed).imu_period_us));
 	json.key("config");
 	json.beginObject();
 	integerMember(json, "addr", setup.imu_address);
@@ -97,7 +98,7 @@ void writeBaroStream(JsonWriter& json, const LogSetup& setup) {
 
 	streamStart(json, kBaroStream, "baro0", "t:u32,p_raw:u32,t_raw:u32");
 	stringMember(json, "model", "BMP280");
-	integerMember(json, "rate_hz", 25);
+	integerMember(json, "rate_hz", fullRateHz(flight::ratesFor(flight::State::Armed).baro_period_us));
 	json.key("config");
 	json.beginObject();
 	integerMember(json, "addr", setup.baro_address);
@@ -137,7 +138,7 @@ void writeStateStream(JsonWriter& json) {
 
 void writeStatusStream(JsonWriter& json) {
 	streamStart(json, kStatusStream, "status", "t:u32,alt_cm:i32,flags:u8");
-	integerMember(json, "rate_hz", 10);
+	integerMember(json, "rate_hz", fullRateHz(flight::ratesFor(flight::State::Armed).status_period_us));
 	json.key("bits");
 	json.beginObject();
 	json.key("flags");
@@ -158,11 +159,13 @@ void writeEnums(JsonWriter& json) {
 	json.beginObject();
 	json.key("state");
 	json.beginArray();
-	for (int i = 0; i < kStateCount; i++) json.string(flight::stateName(static_cast<flight::State>(i)));
+	for (int i = 0; i < flight::kStateCount; i++)
+		json.string(flight::stateName(static_cast<flight::State>(i)));
 	json.endArray();
 	json.key("reason");
 	json.beginArray();
-	for (int i = 0; i < kReasonCount; i++) json.string(flight::reasonName(static_cast<flight::Reason>(i)));
+	for (int i = 0; i < flight::kReasonCount; i++)
+		json.string(flight::reasonName(static_cast<flight::Reason>(i)));
 	json.endArray();
 	json.endObject();
 }

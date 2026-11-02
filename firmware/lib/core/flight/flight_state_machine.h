@@ -1,5 +1,6 @@
 #pragma once
 
+#include "generated_constants.h"
 #include "sensors/types.h"
 
 /// Pure flight logic: takes SI samples, time and inputs, and returns decisions. It does no I/O.
@@ -34,25 +35,29 @@ enum class Reason : uint8_t {
 	MainTimeout = 11
 };
 
+/// How many values each enum has. They must follow the last value: a test checks it.
+constexpr int kStateCount = static_cast<int>(State::Waiting) + 1;
+constexpr int kReasonCount = static_cast<int>(Reason::MainTimeout) + 1;
+
 /// Thresholds and times. Field names are the ones in the log's "flight_config".
 struct Config {
-		uint32_t arm_debounce_ms = 200;
-		uint32_t calib_ms = 2000;
-		float launch_g = 3.0f;
-		uint32_t launch_ms = 100;
-		float launch_alt_m = 20.0f;
-		uint32_t apogee_lockout_ms = 3000;
-		float apogee_drop_m = 2.0f;
-		uint32_t apogee_samples = 5;
-		uint32_t apogee_timeout_ms = 25000;
-		float main_alt_m = 150.0f;
-		uint32_t main_delay_ms = 1000;
-		uint32_t main_samples = 5;
-		uint32_t main_timeout_ms = 30000;
-		float landed_alt_m = 2.0f;
-		uint32_t landed_window_ms = 5000;
-		float landed_accel_tolerance_g = 0.2f;
-		uint32_t landed_timeout_ms = 600000;
+		uint32_t arm_debounce_ms = constants::flight::kArmDebounceMs;
+		uint32_t calib_ms = constants::flight::kCalibMs;
+		float launch_g = constants::flight::kLaunchG;
+		uint32_t launch_ms = constants::flight::kLaunchMs;
+		float launch_alt_m = constants::flight::kLaunchAltM;
+		uint32_t apogee_lockout_ms = constants::flight::kApogeeLockoutMs;
+		float apogee_drop_m = constants::flight::kApogeeDropM;
+		uint32_t apogee_samples = constants::flight::kApogeeSamples;
+		uint32_t apogee_timeout_ms = constants::flight::kApogeeTimeoutMs;
+		float main_alt_m = constants::flight::kMainAltM;
+		uint32_t main_delay_ms = constants::flight::kMainDelayMs;
+		uint32_t main_samples = constants::flight::kMainSamples;
+		uint32_t main_timeout_ms = constants::flight::kMainTimeoutMs;
+		float landed_alt_m = constants::flight::kLandedAltM;
+		uint32_t landed_window_ms = constants::flight::kLandedWindowMs;
+		float landed_accel_tolerance_g = constants::flight::kLandedAccelToleranceG;
+		uint32_t landed_timeout_ms = constants::flight::kLandedTimeoutMs;
 };
 
 /// Result of the calibration on the launch rail.
