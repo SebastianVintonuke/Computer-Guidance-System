@@ -1,8 +1,15 @@
 import { crc8 } from "./crc8.ts";
+import { CONSTANTS } from "./generated_constants.ts";
 
-const SUPPORTED_VERSION = 1;
-const PREAMBLE_SIZE = 8;
-const SYNC_BYTE = 0xa5;
+const {
+	format_version: SUPPORTED_VERSION,
+	preamble_size: PREAMBLE_SIZE,
+	sector_size: SECTOR_SIZE,
+	sync_byte: SYNC_BYTE,
+} = CONSTANTS.log_format;
+const MAGIC = new TextEncoder().encode(CONSTANTS.log_format.magic);
+const VERSION_OFFSET = MAGIC.length;
+const HEADER_SIZE_OFFSET = VERSION_OFFSET + 2;
 const WRAP_US = 2 ** 32;
 
 const TYPE_SIZES: Record<string, number> = { u8: 1, i8: 1, u16: 2, i16: 2, u32: 4, i32: 4, f32: 4 };
@@ -199,21 +206,20 @@ export class LogDecoder {
 
 	#readHeader(): boolean {
 		const buffer = this.#buffer;
-		const magic = [0x43, 0x47, 0x53, 0x4c];
-		for (let i = 0; i < Math.min(magic.length, buffer.length); i++) {
-			if (buffer[i] !== magic[i]) {
+		for (let i = 0; i < Math.min(MAGIC.length, buffer.length); i++) {
+			if (buffer[i] !== MAGIC[i]) {
 				throw new LogFormatError("the data does not start with the CGSL header");
 			}
 		}
 		if (buffer.length < PREAMBLE_SIZE) return false;
 
 		const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.length);
-		const formatVersion = view.getUint16(4, true);
-		const headerSize = view.getUint16(6, true);
+		const formatVersion = view.getUint16(VERSION_OFFSET, true);
+		const headerSize = view.getUint16(HEADER_SIZE_OFFSET, true);
 		if (formatVersion > SUPPORTED_VERSION) {
 			throw new LogFormatError(`format version ${formatVersion} is newer than the supported ${SUPPORTED_VERSION}`);
 		}
-		if (headerSize < PREAMBLE_SIZE || headerSize % 512 !== 0) {
+		if (headerSize < PREAMBLE_SIZE || headerSize % SECTOR_SIZE !== 0) {
 			throw new LogFormatError(`invalid header size: ${headerSize}`);
 		}
 		if (buffer.length < headerSize) return false;

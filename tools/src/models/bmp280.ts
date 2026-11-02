@@ -1,4 +1,6 @@
-const SKIPPED_MEASUREMENT = 0x80000;
+import { CONSTANTS } from "../generated_constants.ts";
+
+const SKIPPED_MEASUREMENT = CONSTANTS.sensors.bmp280_skipped_measurement;
 
 /** Measurement in SI units. */
 export interface BaroSi {
@@ -16,7 +18,8 @@ export interface BaroSi {
  * @returns The altitude above the reference point in m.
  */
 export function altitudeM(pressurePa: number, p0Pa: number): number {
-	return 44330 * (1 - (pressurePa / p0Pa) ** (1 / 5.255));
+	const { barometric_scale_m: scaleM, barometric_exponent_divisor: divisor } = CONSTANTS.physics;
+	return scaleM * (1 - (pressurePa / p0Pa) ** (1 / divisor));
 }
 
 /**

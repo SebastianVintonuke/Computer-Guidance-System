@@ -1,9 +1,16 @@
-const STANDARD_GRAVITY = 9.80665;
+import { CONSTANTS } from "../generated_constants.ts";
+
+const { sensors, physics } = CONSTANTS;
+const STANDARD_GRAVITY = physics.standard_gravity_ms2;
 const SATURATED_HIGH = 32767;
 const SATURATED_LOW = -32768;
-const ACCEL_LSB_PER_G: Record<number, number> = { 2: 16384, 4: 8192, 8: 4096, 16: 2048 };
-const GYRO_LSB_PER_DPS: Record<number, number> = { 250: 131, 500: 65.5, 1000: 32.8, 2000: 16.4 };
+const ACCEL_LSB_PER_G = lsbByFullScale(sensors.mpu6050_accel_fs_g, sensors.mpu6050_accel_lsb_per_g);
+const GYRO_LSB_PER_DPS = lsbByFullScale(sensors.mpu6050_gyro_fs_dps, sensors.mpu6050_gyro_lsb_per_dps);
 const AXES = ["X", "Y", "Z"];
+
+function lsbByFullScale(fullScales: readonly number[], lsbs: readonly number[]): Record<number, number> {
+	return Object.fromEntries(fullScales.map((fullScale, i) => [fullScale, lsbs[i] ?? 0]));
+}
 
 /** Gyro offset in raw counts, from the calib stream. */
 export interface GyroBias {

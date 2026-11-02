@@ -3,15 +3,20 @@
 #include <string.h>
 
 #include "crc8.h"
+#include "generated_constants.h"
 
 namespace cgslog {
 namespace {
 
-constexpr uint16_t kFormatVersion = 1;
-constexpr size_t kPreambleSize = 8;
-constexpr size_t kSectorSize = 512;
-constexpr size_t kMaxHeaderSize = 0xFFFF / kSectorSize * kSectorSize;
-constexpr uint8_t kSyncByte = 0xA5;
+using constants::log_format::kFormatVersion;
+using constants::log_format::kMagic;
+using constants::log_format::kPreambleSize;
+using constants::log_format::kSectorSize;
+using constants::log_format::kSyncByte;
+
+constexpr size_t kVersionOffset = sizeof(kMagic) - 1;
+constexpr size_t kHeaderSizeOffset = kVersionOffset + sizeof(uint16_t);
+constexpr size_t kMaxHeaderSize = UINT16_MAX / kSectorSize * kSectorSize;
 
 void putU16(uint8_t* out, uint16_t value) {
 	out[0] = static_cast<uint8_t>(value & 0xFF);
@@ -35,9 +40,9 @@ bool LogWriter::writeHeader(const char* json, size_t size) {
 	if (header_size > kMaxHeaderSize) return false;
 
 	uint8_t preamble[kPreambleSize];
-	memcpy(preamble, "CGSL", 4);
-	putU16(preamble + 4, kFormatVersion);
-	putU16(preamble + 6, static_cast<uint16_t>(header_size));
+	memcpy(preamble, kMagic, kVersionOffset);
+	putU16(preamble + kVersionOffset, kFormatVersion);
+	putU16(preamble + kHeaderSizeOffset, static_cast<uint16_t>(header_size));
 
 	last_ok_ =
 		sink_.write(preamble, sizeof(preamble)) && sink_.write(reinterpret_cast<const uint8_t*>(json), size);

@@ -8,8 +8,6 @@
 namespace flight {
 namespace {
 
-constexpr float kStandardGravity = 9.80665f;
-
 bool hasElapsed(uint32_t now_us, uint32_t start_us, uint32_t duration_ms) {
 	return now_us - start_us >= duration_ms * units::kUsPerMs;
 }
@@ -83,8 +81,8 @@ const char* reasonName(Reason reason) {
 }
 
 void FlightStateMachine::onImu(uint32_t t_us, const ImuSample& sample) {
-	accel_g_ =
-		sqrtf(sample.ax * sample.ax + sample.ay * sample.ay + sample.az * sample.az) / kStandardGravity;
+	accel_g_ = sqrtf(sample.ax * sample.ax + sample.ay * sample.ay + sample.az * sample.az) /
+	           constants::physics::kStandardGravityMs2;
 
 	if (calibrating_) {
 		calib_imu_count_++;

@@ -75,8 +75,8 @@ void streamStart(JsonWriter& json, int id, const char* name, const char* fields)
 }
 
 void writeImuStream(JsonWriter& json, const LogSetup& setup) {
-	const int accel_field = static_cast<int>(setup.imu_config.accel_range);
-	const int gyro_field = static_cast<int>(setup.imu_config.gyro_range);
+	const uint8_t accel_field = static_cast<uint8_t>(setup.imu_config.accel_range);
+	const uint8_t gyro_field = static_cast<uint8_t>(setup.imu_config.gyro_range);
 
 	streamStart(json, kImuStream, "imu0", "t:u32,ax:i16,ay:i16,az:i16,gx:i16,gy:i16,gz:i16");
 	stringMember(json, "model", "MPU6050");
@@ -84,8 +84,8 @@ void writeImuStream(JsonWriter& json, const LogSetup& setup) {
 	json.key("config");
 	json.beginObject();
 	integerMember(json, "addr", setup.imu_address);
-	integerMember(json, "accel_fs_g", 2 << accel_field);
-	integerMember(json, "gyro_fs_dps", 250 << gyro_field);
+	integerMember(json, "accel_fs_g", constants::sensors::kMpu6050AccelFsG[accel_field]);
+	integerMember(json, "gyro_fs_dps", constants::sensors::kMpu6050GyroFsDps[gyro_field]);
 	integerMember(json, "dlpf_cfg", setup.imu_config.dlpf_cfg);
 	json.endObject();
 	stringMember(json, "mount", setup.imu_mount);

@@ -1,9 +1,9 @@
 #include "sensors/bmp280_model.h"
 
+#include "generated_constants.h"
+
 namespace bmp280 {
 namespace {
-
-constexpr uint32_t kSkippedMeasurement = 0x80000;
 
 uint16_t littleEndianU16(const uint8_t* data) {
 	return static_cast<uint16_t>((static_cast<uint16_t>(data[1]) << 8) | data[0]);
@@ -42,7 +42,8 @@ BaroRaw parseRaw(const uint8_t data[kRawDataSize]) {
 }
 
 bool isValid(const BaroRaw& raw) {
-	return raw.pressure != kSkippedMeasurement && raw.temperature != kSkippedMeasurement;
+	return raw.pressure != constants::sensors::kBmp280SkippedMeasurement &&
+	       raw.temperature != constants::sensors::kBmp280SkippedMeasurement;
 }
 
 // Integer compensation from the Bosch datasheet (BST-BMP280-DS001).
