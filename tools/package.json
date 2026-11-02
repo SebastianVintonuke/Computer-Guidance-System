@@ -1,0 +1,21 @@
+{
+  "name": "cgs-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PC tools for the Computer Guidance System: log decoder",
+  "bin": {
+    "cgs": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/**/*.test.ts\"",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.0"
+  }
+}
