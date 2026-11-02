@@ -59,6 +59,27 @@ describe("cgs decode", () => {
 		assert.equal(readFileSync(join(outDir, "calib.csv"), "utf8"), "t_us,gx_bias,gy_bias,gz_bias,p0_pa\n");
 	});
 
+	test("warns once about an older format version, and decodes it the same", () => {
+		const current = run(["decode", MINIMAL]);
+		assert.doesNotMatch(current.stderr, /warning/);
+
+		const older = new Uint8Array(readFileSync(MINIMAL));
+		older[4] = 0;
+		const { status, stdout, stderr } = run(["decode"], older);
+		assert.equal(status, 0);
+		assert.equal(stdout, current.stdout);
+		assert.equal(stderr.match(/warning: this log has format version 0, older than the supported 1/g)?.length, 1);
+	});
+
+	test("rejects a newer format version", () => {
+		const newer = new Uint8Array(readFileSync(MINIMAL));
+		newer[4] = 2;
+		const { status, stdout, stderr } = run(["decode"], newer);
+		assert.equal(status, 1);
+		assert.equal(stdout, "");
+		assert.match(stderr, /format version 2 is newer than the supported 1/);
+	});
+
 	test("explains data that is not a log", () => {
 		const { status, stderr } = run(["decode"], new TextEncoder().encode("hello"));
 		assert.equal(status, 1);

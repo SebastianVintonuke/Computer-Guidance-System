@@ -1,12 +1,10 @@
 import { crc8 } from "./crc8.ts";
 import { CONSTANTS } from "./generated_constants.ts";
 
-const {
-	format_version: SUPPORTED_VERSION,
-	preamble_size: PREAMBLE_SIZE,
-	sector_size: SECTOR_SIZE,
-	sync_byte: SYNC_BYTE,
-} = CONSTANTS.log_format;
+/** The format version this decoder reads safely. An older one is read as well as possible. */
+export const SUPPORTED_VERSION: number = CONSTANTS.log_format.format_version;
+
+const { preamble_size: PREAMBLE_SIZE, sector_size: SECTOR_SIZE, sync_byte: SYNC_BYTE } = CONSTANTS.log_format;
 const MAGIC = new TextEncoder().encode(CONSTANTS.log_format.magic);
 const VERSION_OFFSET = MAGIC.length;
 const HEADER_SIZE_OFFSET = VERSION_OFFSET + 2;
@@ -62,6 +60,17 @@ export interface StreamSummary {
 
 /** Thrown when the data cannot be a log this decoder understands. */
 export class LogFormatError extends Error {}
+
+/**
+ * Tells how a log's version compares with this decoder's.
+ *
+ * @param formatVersion The version in the log's header.
+ * @returns The description to show, or undefined if the decoder can read that version safely.
+ */
+export function olderVersionNote(formatVersion: number): string | undefined {
+	if (formatVersion >= SUPPORTED_VERSION) return undefined;
+	return `format version ${formatVersion}, older than the supported ${SUPPORTED_VERSION}`;
+}
 
 function parseFields(text: string, streamName: string): Field[] {
 	const fields = text.split(",").map((part) => {
@@ -219,6 +228,18 @@ export class LogDecoder {
 		if (formatVersion > SUPPORTED_VERSION) {
 			throw new LogFormatError(`format version ${formatVersion} is newer than the supported ${SUPPORTED_VERSION}`);
 		}
+
+		try {
+			return this.#readHeaderBody(formatVersion, headerSize);
+		} catch (error) {
+			const note = olderVersionNote(formatVersion);
+			if (error instanceof LogFormatError && note) throw new LogFormatError(`${error.message} (${note})`);
+			throw error;
+		}
+	}
+
+	#readHeaderBody(formatVersion: number, headerSize: number): boolean {
+		const buffer = this.#buffer;
 		if (headerSize < PREAMBLE_SIZE || headerSize % SECTOR_SIZE !== 0) {
 			throw new LogFormatError(`invalid header size: ${headerSize}`);
 		}

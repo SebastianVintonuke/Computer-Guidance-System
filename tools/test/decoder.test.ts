@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 
-import { LogDecoder, LogFormatError, type DecodedRecord, type LogHeader } from "../src/decoder.ts";
+import { LogDecoder, LogFormatError, olderVersionNote, type DecodedRecord, type LogHeader } from "../src/decoder.ts";
 import { buildHeader, buildRecord, concat, u32 } from "./log_builder.ts";
 
 const FIXTURES = join(import.meta.dirname, "../../log-format/fixtures");
@@ -64,6 +64,25 @@ describe("header", () => {
 	test("rejects a newer format version with a clear message", () => {
 		const bytes = buildHeader({ streams: [] }, 2);
 		assert.throws(() => new LogDecoder().push(bytes), /format version 2 is newer than the supported 1/);
+	});
+
+	test("reads an older format version", () => {
+		const record = buildRecord(1, [...u32(1000), 7, 0]);
+		const decoder = new LogDecoder();
+		const records = decoder.push(concat(buildHeader({ streams: [STREAM] }, 0), record));
+		assert.equal(decoder.header?.formatVersion, 0);
+		assert.equal(records[0]?.values.v, 7);
+	});
+
+	test("names the versions when it cannot read the header of an older one", () => {
+		const bytes = buildHeader({}, 0);
+		assert.throws(() => new LogDecoder().push(bytes), /no stream list \(format version 0, older than the supported 1\)/);
+	});
+
+	test("notes only a version older than the supported one", () => {
+		assert.equal(olderVersionNote(0), "format version 0, older than the supported 1");
+		assert.equal(olderVersionNote(1), undefined);
+		assert.equal(olderVersionNote(2), undefined);
 	});
 
 	test("rejects a header size that is not a multiple of 512", () => {

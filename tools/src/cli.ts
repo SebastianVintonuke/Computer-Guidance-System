@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 
 import { SiConverter } from "./convert.ts";
-import { LogDecoder, LogFormatError, type DecodedRecord, type LogHeader } from "./decoder.ts";
+import { LogDecoder, LogFormatError, olderVersionNote, type DecodedRecord, type LogHeader } from "./decoder.ts";
 import { csvHeader, csvLine, formatLine } from "./format.ts";
 
 const USAGE = `Usage: cgs decode [FILE] [--out DIR]
@@ -20,6 +20,13 @@ function printSummary(decoder: LogDecoder): void {
 		console.error(`${name}: ${records} records in ${seconds} s, longest gap ${(maxGapUs / 1000).toFixed(1)} ms`);
 	}
 	console.error(`discarded bytes: ${decoder.discardedBytes}, incomplete tail bytes: ${decoder.incompleteTailBytes}`);
+}
+
+function warnIfOlderVersion(header: LogHeader): void {
+	const note = olderVersionNote(header.formatVersion);
+	if (!note) return;
+	console.error(`cgs: warning: this log has ${note}. Its values may be wrong.`);
+	console.error("For an exact reading, use the decoder of the commit in its header.");
 }
 
 function writeCsvFiles(directory: string, header: LogHeader, lines: Map<string, string[]>): void {
@@ -59,8 +66,15 @@ async function decode(file: string | undefined, outDir: string | undefined): Pro
 		process.exit(0);
 	});
 
+	let versionChecked = false;
 	for await (const chunk of input) {
-		for (const record of decoder.push(chunk as Uint8Array)) handle(record, decoder.header as LogHeader);
+		const records = decoder.push(chunk as Uint8Array);
+		// Before the records, so that it shows even if the reading is interrupted.
+		if (decoder.header && !versionChecked) {
+			versionChecked = true;
+			warnIfOlderVersion(decoder.header);
+		}
+		for (const record of records) handle(record, decoder.header as LogHeader);
 	}
 	finish();
 }

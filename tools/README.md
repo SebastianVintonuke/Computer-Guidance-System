@@ -25,6 +25,9 @@ con su tiempo en segundos, su stream, sus valores crudos (los enums y los bits, 
 Las líneas salen por stdout, así que se pueden filtrar con pipes. Al terminar, por stderr, sale un resumen con la cantidad
 de registros por stream, el hueco de tiempo más largo y los bytes descartados.
 
+Un log de una versión anterior del formato se intenta leer igual, con una advertencia por stderr, porque sus valores pueden ser
+incorrectos ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)). Uno de una versión más nueva se rechaza.
+
 ## Ver una placa en vivo
 
 `make monitor` pone el puerto en modo binario y lo conecta al decoder. Para filtrar o guardar, se arma el pipe a mano:
