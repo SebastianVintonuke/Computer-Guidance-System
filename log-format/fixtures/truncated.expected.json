@@ -1,0 +1,13 @@
+{
+  "format_version": 1,
+  "header_size": 2048,
+  "session": 42,
+  "discarded_bytes": 0,
+  "incomplete_tail_bytes": 9,
+  "records": [
+    {"stream":"imu0","t":1000000,"ax":0,"ay":0,"az":2048,"gx":0,"gy":0,"gz":164},
+    {"stream":"baro0","t":1010000,"p_raw":415148,"t_raw":519888},
+    {"stream":"state","t":1020000,"from":0,"to":1,"reason":1},
+    {"stream":"status","t":1030000,"alt_cm":-125,"flags":7}
+  ]
+}
