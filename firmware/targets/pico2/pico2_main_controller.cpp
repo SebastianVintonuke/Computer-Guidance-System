@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 
+#include "board_pins.h"
 #include "flight/indicator_pattern.h"
 
 // Set from the git checkout by build_src_flags in platformio.ini.
@@ -24,7 +25,6 @@ constexpr uint32_t kSyncPeriodUs = 1000000;
 constexpr uint32_t kBootBeepMs = 200;
 
 constexpr uint32_t kI2cClockHz = 400000;
-constexpr uint8_t kArmSwitchPin = 14;
 
 // A period of 0 means the task is off.
 bool isDue(uint32_t now_us, uint32_t last_us, uint32_t period_us) {

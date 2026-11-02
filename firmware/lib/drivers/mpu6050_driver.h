@@ -9,12 +9,15 @@
 /// The bus must already be started with Wire.begin().
 class Mpu6050Driver : public IImu {
 	public:
+		static constexpr uint8_t kDefaultAddress = 0x68;
+
 		/// Creates the driver without touching the bus. Call begin() to start the sensor.
 		///
 		/// @param wire Bus the sensor is on. Must outlive this object.
 		/// @param address I2C address of the sensor: 0x68 or 0x69.
 		/// @param config Settings that begin() applies to the sensor.
-		explicit Mpu6050Driver(TwoWire& wire, uint8_t address = 0x68, const mpu6050::Config& config = {})
+		explicit Mpu6050Driver(TwoWire& wire, uint8_t address = kDefaultAddress,
+		                       const mpu6050::Config& config = {})
 			: device_(wire, address), config_(config) {}
 
 		/// Checks the WHO_AM_I register, resets the sensor and applies the config.

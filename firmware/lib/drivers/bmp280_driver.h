@@ -9,12 +9,15 @@
 /// The bus must already be started with Wire.begin().
 class Bmp280Driver : public IBarometer {
 	public:
+		static constexpr uint8_t kDefaultAddress = 0x76;
+
 		/// Creates the driver without touching the bus. Call begin() to start the sensor.
 		///
 		/// @param wire Bus the sensor is on. Must outlive this object.
 		/// @param address I2C address of the sensor: 0x76 or 0x77.
 		/// @param config Settings that begin() applies to the sensor.
-		explicit Bmp280Driver(TwoWire& wire, uint8_t address = 0x76, const bmp280::Config& config = {})
+		explicit Bmp280Driver(TwoWire& wire, uint8_t address = kDefaultAddress,
+		                      const bmp280::Config& config = {})
 			: device_(wire, address), config_(config) {}
 
 		/// Checks the chip ID, resets the sensor, reads its calibration and applies the config.

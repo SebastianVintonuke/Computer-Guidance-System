@@ -11,6 +11,7 @@
 
 #include <random>
 
+#include "board_pins.h"
 #include "fake_bmp280.h"
 #include "fake_mpu6050.h"
 #include "flight_model.h"
@@ -21,8 +22,6 @@
 
 static constexpr uint8_t kImuAddress = 0x68;
 static constexpr uint8_t kBaroAddress = 0x76;
-static constexpr uint8_t kBuzzerPin = 15;
-static constexpr uint8_t kLedPin = 25;
 static constexpr uint32_t kLoopPeriodUs = 1000;
 static constexpr double kLaunchDetectedAfterS = 1.0;
 static constexpr double kArmSwitchCloseS = 5.0;
