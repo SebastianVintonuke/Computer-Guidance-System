@@ -14,6 +14,7 @@ editan una vez aceptados. Si una decisión cambia, se escribe un ADR nuevo que r
 | [0005](0005-pico-2-reemplaza-al-nano.md) | La Pi Pico 2 reemplaza al Arduino Nano como primera placa | Aceptado |
 | [0006](0006-microsd-para-el-log-y-no-flash-interna.md) | El log va en una microSD y se descarta la flash interna | Aceptado |
 | [0007](0007-eje-z-del-cuerpo-hacia-la-nariz.md) | El eje z del cuerpo apunta a la nariz | Aceptado |
+| [0008](0008-una-sola-fuente-para-las-constantes.md) | Una sola fuente para las constantes | Aceptado |
 
 ## Plantilla
 
