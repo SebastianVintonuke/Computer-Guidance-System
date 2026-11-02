@@ -36,7 +36,7 @@ Cada `make test` los vuelve a generar, y salen idénticos mientras no cambie el 
 
 1. Editar [SPEC.md](SPEC.md). Si cambia el contenedor, subir `format_version`; si solo se agregan streams o
    campos, no hace falta.
-2. Actualizar el writer en C++ y regenerar los fixtures.
+2. Actualizar [constants.jsonc](../shared/constants.jsonc) si cambia un valor del contenedor, el writer en C++ y regenerar los fixtures.
 3. Actualizar el decoder en TypeScript hasta que lea todos los fixtures, viejos y nuevos.
 4. Todo en el mismo commit.
 

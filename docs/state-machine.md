@@ -71,36 +71,38 @@ Notas:
 
 ## Parámetros (`flight_config`)
 
-Se escriben en el header de cada log para saber con qué valores voló. Son valores iniciales, a ajustar con
-pruebas de banco y, más adelante, con el simulador.
+Sus valores por defecto están en la sección `flight` de [constants.jsonc](../shared/constants.jsonc), y son provisorios: hay que
+ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log guarda en su header los valores con los que voló.
 
-| Parámetro | Inicial | Uso |
-|---|---|---|
-| `arm_debounce_ms` | 200 | antirrebote del interruptor |
-| `calib_ms` | 2000 | tiempo quieto para calibrar en la rampa |
-| `launch_g` | 3.0 | umbral de aceleración para detectar el despegue |
-| `launch_ms` | 100 | tiempo que se tiene que sostener |
-| `launch_alt_m` | 20 | respaldo barométrico del despegue |
-| `apogee_lockout_ms` | 3000 | sin detección de apogeo después del despegue |
-| `apogee_drop_m` | 2.0 | caída respecto de la altura máxima |
-| `apogee_samples` | 5 | muestras seguidas que confirman la caída |
-| `apogee_timeout_ms` | 25000 | apogeo forzado por tiempo |
-| `main_alt_m` | 150 | altura de abrir el paracaídas principal |
-| `main_delay_ms` | 1000 | tiempo mínimo entre el apogeo y el principal |
-| `main_samples` | 5 | muestras seguidas que confirman la altura |
-| `main_timeout_ms` | 30000 | principal forzado por tiempo desde el apogeo |
-| `landed_alt_m` | 2.0 | variación máxima de altura para considerar que aterrizó |
-| `landed_window_ms` | 5000 | ventana de estabilidad |
-| `landed_accel_tolerance_g` | 0.2 | desvío máximo de \|a\| respecto de 1 g para considerar que aterrizó |
-| `landed_timeout_ms` | 600000 | aterrizaje forzado por tiempo |
+| Parámetro | Uso |
+|---|---|
+| `arm_debounce_ms` | antirrebote del interruptor |
+| `calib_ms` | tiempo quieto para calibrar en la rampa |
+| `launch_g` | umbral de aceleración para detectar el despegue |
+| `launch_ms` | tiempo que se tiene que sostener |
+| `launch_alt_m` | respaldo barométrico del despegue |
+| `apogee_lockout_ms` | sin detección de apogeo después del despegue |
+| `apogee_drop_m` | caída respecto de la altura máxima |
+| `apogee_samples` | muestras seguidas que confirman la caída |
+| `apogee_timeout_ms` | apogeo forzado por tiempo |
+| `main_alt_m` | altura de abrir el paracaídas principal |
+| `main_delay_ms` | tiempo mínimo entre el apogeo y el principal |
+| `main_samples` | muestras seguidas que confirman la altura |
+| `main_timeout_ms` | principal forzado por tiempo desde el apogeo |
+| `landed_alt_m` | variación máxima de altura para considerar que aterrizó |
+| `landed_window_ms` | ventana de estabilidad |
+| `landed_accel_tolerance_g` | desvío máximo de \|a\| respecto de 1 g para considerar que aterrizó |
+| `landed_timeout_ms` | aterrizaje forzado por tiempo |
 
 ## Tasa de log por estado
 
-| Estado | `imu0` | `baro0` | `status` |
-|---|---|---|---|
-| POWERED_ON | 10 Hz | 5 Hz | 1 Hz |
-| ARMED, IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | 100 Hz | 25 Hz | 10 Hz |
-| WAITING | — | 1 Hz | 1 Hz |
+Los períodos están en la sección `rates` de [constants.jsonc](../shared/constants.jsonc), con este prefijo según el estado:
+
+| Estado | Prefijo |
+|---|---|
+| POWERED_ON | `powered_on_` |
+| ARMED, IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | `full_` |
+| WAITING | `waiting_`. La IMU no se lee. |
 
 Desde ARMED se loguea a tasa completa, así el despegue queda registrado sin necesitar un buffer
 pre-disparo. Es lo más simple: la espera en la rampa ocupa espacio en la SD, pero sobra.
@@ -112,8 +114,8 @@ durante `calib_ms`, aunque se mueva. En el banco, 2 de 4 armados a mano quedaron
 y los otros 2 con hasta 0,25 °/s.
 
 1. **Antes de armar:** dejar el cohete quieto al menos 5 s, con 1 pitido corto cada 2 s. Es un valor provisorio, hasta medirlo en la rampa.
-2. **Cerrar el interruptor:** con un toque suave, y soltarlo enseguida. La calibración empieza `arm_debounce_ms` después, es decir, a los 0,2 s.
-3. **Después de cerrarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos 2,2 s (`arm_debounce_ms` + `calib_ms`).
+2. **Cerrar el interruptor:** con un toque suave, y soltarlo enseguida. La calibración empieza `arm_debounce_ms` después.
+3. **Después de cerrarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`.
 4. **Si se movió antes de esos 2 pitidos:** abrir el interruptor, esperar otra vez a que quede quieto y volver a cerrarlo. Al abrirlo se
    descarta la calibración.
 

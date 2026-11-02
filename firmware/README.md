@@ -102,6 +102,8 @@ ni los tiempos reales del bus o de escribir el log, y no reemplaza las pruebas e
 
 - `core`, `ports` y `cgslog` **no incluyen `Arduino.h`** y tienen que compilar en `native`.
 - Sin `new`/`malloc` ni excepciones en el core. Solo `float`, nunca `double`.
+- **Constantes:** con nombre, y las compartidas en [constants.jsonc](../shared/constants.jsonc) ([ADR 0008](../docs/adr/0008-una-sola-fuente-para-las-constantes.md)).
+  `lib/core/generated_constants.h` se genera en cada compilación.
 - El tiempo se inyecta (`uint32_t` en µs). El core no llama a `millis()`/`micros()`.
 - **Log:** `main.cpp` elige la implementación de `ILogSink` ([ADR 0006](../docs/adr/0006-microsd-para-el-log-y-no-flash-interna.md)). Hoy es `SerialLogSink`,
   para el banco. La microSD se agregará con la librería SdFat, que ya incluye `arduino-pico`.

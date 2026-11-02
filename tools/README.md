@@ -44,6 +44,8 @@ placa espera, y si se cierra, hay que reiniciar la placa para volver a leerla.
 - **Convertidores por modelo** ([models/](src/models/)): uno por cada documento de [sensors/](../log-format/sensors/).
   [convert.ts](src/convert.ts) les pasa el bias y la presión de referencia del stream `calib`.
 - **Formato de salida** ([format.ts](src/format.ts)) y **CLI** ([cli.ts](src/cli.ts)).
+- **Constantes** ([generated_constants.ts](src/generated_constants.ts)): generadas desde [constants.jsonc](../shared/constants.jsonc).
+  No incluye la configuración de vuelo, que siempre se lee del header del log.
 
 ## Tests
 

@@ -64,6 +64,7 @@ flowchart LR
 | `firmware/lib/cgslog/` | Writer del [formato de log](../log-format/SPEC.md): header, registros, CRC. `FlightLog` declara los streams de la etapa 1 | `ports` (`ILogSink`), `core` (tipos y configuración) |
 | `firmware/lib/drivers/` | Adaptadores reales: hablan I2C/SPI y entregan datos crudos | `ports`, `core`, Arduino, Wire, SdFat |
 | `firmware/targets/<placa>/` | Composition root: su implementación de `IMainController` crea los drivers, los conecta y corre el loop | todo |
+| `shared/` | [Constantes](../shared/constants.jsonc) compartidas, de donde se generan las copias para C++ y TypeScript | nada |
 | `firmware/test/` | Tests nativos de `core` y `cgslog`, con fakes de los puertos | `core`, `cgslog`, `ports` |
 
 **Regla de oro:** `core`, `ports` y `cgslog` nunca incluyen `Arduino.h`. Por eso compilan en el env `native`
@@ -131,6 +132,17 @@ La lógica de vuelo no hace I/O: recibe datos y devuelve decisiones. El target e
 5. Declararlo en `firmware/lib/cgslog/flight_log` como un stream nuevo, con un `id` libre, y conectarlo en el target.
 
 [SPEC.md](../log-format/SPEC.md) y el decoder genérico **no cambian**.
+
+## Cómo agregar una constante
+
+Según [ADR 0008](adr/0008-una-sola-fuente-para-las-constantes.md):
+
+1. Si cambia con la configuración de vuelo o la comparten el firmware y el decoder, va en
+   [constants.jsonc](../shared/constants.jsonc). Compilar el firmware regenera sus copias.
+2. Si la usa un único archivo, va en ese archivo, con nombre. Si la comparten varios archivos de un sistema, en un `.h`: por
+   ejemplo, los pines en `targets/<placa>/board_pins.h`.
+3. Si viene de una hoja de datos, va con el driver de su sensor, salvo que también la necesite el decoder.
+4. En la documentación se menciona por su nombre. Los tests conservan sus propios valores.
 
 ## Cómo agregar una placa
 
