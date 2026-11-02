@@ -9,6 +9,8 @@ import {
 	type SensorTrack
 } from '../src/lib/utils/flight/flightReconstruction.ts';
 import {
+	viewActiveParachute,
+	viewAxesToggle,
 	viewClock,
 	viewFlightOrigin,
 	viewLogDamage,
@@ -51,6 +53,71 @@ describe('viewStageSteps', () => {
 
 		assert.equal(steps[2]?.detail, 'No se alcanzó en este log');
 		assert.equal(steps[2]?.disabled, true);
+	});
+});
+
+describe('viewActiveParachute', () => {
+	const STATES = [
+		'POWERED_ON',
+		'ARMED',
+		'IN_FLIGHT',
+		'APOGEE',
+		'STABILIZATION',
+		'DESCENT',
+		'WAITING'
+	];
+
+	/** A flight with only what the view of its parachutes reads, entering a state per second */
+	function flightUpTo(lastStateIndex: number): Flight {
+		return {
+			stages: STATES.map((label) => ({ label })),
+			transitions: STATES.slice(0, lastStateIndex + 1).map((label, stateIndex) => ({
+				timeUs: stateIndex * 1_000_000,
+				stateIndex,
+				label
+			})),
+			initialStateIndex: 0
+		} as unknown as Flight;
+	}
+
+	const parachuteLabelAt = (flight: Flight, timeUs: number) =>
+		viewActiveParachute(flight, timeUs)?.label;
+
+	test('no parachute is active before the apogee', () => {
+		const flight = flightUpTo(6);
+
+		for (const timeUs of [0, 1_000_000, 2_000_000, 2_999_999]) {
+			assert.equal(parachuteLabelAt(flight, timeUs), undefined);
+		}
+	});
+
+	test('the stabilization parachute is active from the apogee until the descent', () => {
+		const flight = flightUpTo(6);
+
+		for (const timeUs of [3_000_000, 4_000_000, 4_999_999]) {
+			assert.equal(parachuteLabelAt(flight, timeUs), '1');
+		}
+	});
+
+	test('the descent parachute replaces it until the landing', () => {
+		const flight = flightUpTo(6);
+
+		assert.equal(parachuteLabelAt(flight, 5_000_000), '2');
+		assert.equal(parachuteLabelAt(flight, 5_999_999), '2');
+		assert.equal(parachuteLabelAt(flight, 6_000_000), undefined);
+	});
+
+	test('a log cut during the descent keeps its parachute until the end', () => {
+		assert.equal(parachuteLabelAt(flightUpTo(5), 60_000_000), '2');
+	});
+});
+
+describe('viewAxesToggle', () => {
+	test('says what pressing it would do, and whether it is on', () => {
+		assert.equal(viewAxesToggle(false).pressed, false);
+		assert.match(viewAxesToggle(false).title, /^Mostrar/);
+		assert.equal(viewAxesToggle(true).pressed, true);
+		assert.match(viewAxesToggle(true).title, /^Ocultar/);
 	});
 });
 
@@ -181,7 +248,7 @@ describe('the rest of the page', () => {
 		const withFirmware = (fw: unknown) => ({ header: { json: { fw } } }) as unknown as Flight;
 
 		assert.deepEqual(viewFlightOrigin(withFirmware({ target: 'sim', git: 'abc' })), {
-			badge: 'Vuelo simulado',
+			badge: 'Vuelo Simulado',
 			details: 'abc'
 		});
 		assert.deepEqual(viewFlightOrigin(withFirmware({ target: 'pico2', git: 'abc' })), {

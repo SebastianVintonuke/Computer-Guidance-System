@@ -11,25 +11,21 @@
 	import FilePicker from '$lib/components/file-picker/file-picker.svelte';
 	import Notice from '$lib/components/notice/notice.svelte';
 
-	import './start-page.scss';
-
 	let { handler }: { handler: HandlerStartPage } = $props();
 </script>
 
 <main
 	class="start-page background-graph-paper display-flex-column flex-main-container align-items-center justify-content-center gap-md padd-md text-align-center"
 >
-	<h1 class="font-display-2">Visor de vuelos</h1>
+	<h1 class="font-display-2">CGS Visor</h1>
 
-	<p class="start-page-text font-body-1">
-		Elegí un archivo de log (.BIN) o soltalo en esta página para reconstruir el vuelo.
-	</p>
+	<p class="font-body-3">Cargar/Soltar Log (.BIN)</p>
 
 	<FilePicker
 		handler={{
-			label: 'Elegir un log',
+			label: 'Abrir Log',
+			icon: 'folder_open',
 			accept: handler.fileAccept,
-			prominent: true,
 			onFileChosen: handler.onFileChosen
 		}}
 	/>

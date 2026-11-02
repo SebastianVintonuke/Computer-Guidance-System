@@ -28,7 +28,11 @@ firmware/.pio/build/sim/program > vuelo.BIN  # genera el log
   la reproducción salta a cuando empezó.
 - **Derecha:** el cohete en 3D. Se arrastra con el botón izquierdo para girar la cámara, con el derecho para desplazarla, y se
   usa la rueda para acercarla. La cámara sube y baja con el cohete, y la regla de al lado (una marca por metro, una más larga
-  cada 10) muestra que se está moviendo cuando ya no se ve el suelo.
+  cada 10) muestra que se está moviendo cuando ya no se ve el suelo. Debajo de la altura, un icono con el número del paracaídas
+  activo: el 1 (estabilización) desde el apogeo y el 2 (descenso) hasta aterrizar. Se deduce de la etapa, porque el log registra
+  la orden de abrirlo, no si se abrió.
+- **Abajo, a la izquierda:** un botón que dibuja sobre el cohete los ejes x, y, z del log. Giran con él, porque son los del
+  marco del cuerpo: a los que se refieren las lecturas del IMU.
 - **Abajo, en el centro:** reproducir, pausar y la línea de tiempo, con una marca por cada cambio de etapa. Se reproduce a
   velocidad real.
 

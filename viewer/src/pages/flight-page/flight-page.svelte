@@ -14,6 +14,7 @@
 </script>
 
 <script lang="ts">
+	import ButtonIcon from '$lib/components/button-icon/button-icon.svelte';
 	import FilePicker from '$lib/components/file-picker/file-picker.svelte';
 	import Notice from '$lib/components/notice/notice.svelte';
 	import PlaybackBar from '$lib/components/playback-bar/playback-bar.svelte';
@@ -24,7 +25,9 @@
 	import { attitudeAt } from '$lib/utils/flight/flightAttitude';
 
 	import {
+		viewActiveParachute,
 		viewAltitude,
+		viewAxesToggle,
 		viewClock,
 		viewFlightOrigin,
 		viewLogDamage,
@@ -38,6 +41,8 @@
 	import './flight-page.scss';
 
 	let { handler }: { handler: HandlerFlightPage } = $props();
+
+	let axesVisible = $state(false);
 
 	const currentUs = $derived(handler.player.currentUs);
 	const altitudeM = $derived(altitudeAt(handler.flight.altitudePoints, currentUs));
@@ -56,16 +61,31 @@
 	<div class="flight-page-body display-flex flex-main-container">
 		<aside class="flight-page-panel display-flex-column gap-lg padd-md overflow-y-auto">
 			<header class="display-flex-column align-items-flex-start gap-sm">
-				<h1 class="flight-page-file-name font-title-2 text-ellipsis" title={handler.fileName}>
-					{handler.fileName}
-				</h1>
+				<div class="flight-page-heading display-flex align-items-flex-start gap-sm">
+					<div class="flight-page-heading-text display-flex-column align-items-flex-start gap-sm">
+						<h1 class="flight-page-file-name font-title-2 text-ellipsis" title={handler.fileName}>
+							{handler.fileName}
+						</h1>
 
-				<p class="flight-page-origin font-caption display-flex align-items-center gap-xs">
-					{#if origin.badge}
-						<span class="flight-page-badge padd-x-xs">{origin.badge}</span>
-					{/if}
-					{origin.details}
-				</p>
+						<p class="flight-page-origin font-caption display-flex align-items-center gap-xs">
+							{#if origin.badge}
+								<span class="flight-page-badge padd-x-xs">{origin.badge}</span>
+							{/if}
+							{origin.details}
+						</p>
+					</div>
+
+					<div class="no-flex-shrink">
+						<FilePicker
+							handler={{
+								label: 'Abrir Log',
+								icon: 'folder_open',
+								accept: handler.fileAccept,
+								onFileChosen: handler.onFileChosen
+							}}
+						/>
+					</div>
+				</div>
 
 				{#if logVersion}
 					<Notice handler={{ kind: 'warning', text: logVersion }} />
@@ -74,14 +94,6 @@
 				{#if logDamage}
 					<Notice handler={{ kind: 'warning', text: logDamage }} />
 				{/if}
-
-				<FilePicker
-					handler={{
-						label: 'Abrir otro log',
-						accept: handler.fileAccept,
-						onFileChosen: handler.onFileChosen
-					}}
-				/>
 
 				{#if handler.fileError}
 					<Notice handler={{ kind: 'error', text: handler.fileError }} />
@@ -124,8 +136,10 @@
 						altitudeM,
 						attitude: attitudeAt(handler.flight.attitudePoints, currentUs),
 						maxAltitudeM: handler.flight.maxAltitudeM,
+						axesVisible,
 						readoutLabel: 'Altura',
 						readoutValue: viewAltitude(altitudeM),
+						parachute: viewActiveParachute(handler.flight, currentUs),
 						unsupportedText: 'Este navegador no puede mostrar gráficos 3D.'
 					}}
 				/>
@@ -133,7 +147,14 @@
 		</main>
 	</div>
 
-	<footer class="flight-page-footer padd-x-md padd-y-sm">
+	<footer class="flight-page-footer align-items-center gap-md padd-x-md padd-y-sm">
+		<ButtonIcon
+			handler={{
+				...viewAxesToggle(axesVisible),
+				onClick: () => (axesVisible = !axesVisible)
+			}}
+		/>
+
 		<PlaybackBar
 			handler={{
 				toggle: {

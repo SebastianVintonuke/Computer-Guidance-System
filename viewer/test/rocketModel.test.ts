@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Box3, type Mesh, type Object3D } from 'three';
 
+import { AXIS_LENGTH_M, buildAxisArrows } from '../src/lib/utils/rocket/rocketAxes.ts';
 import {
 	buildRocket,
 	DEFAULT_ROCKET,
@@ -29,6 +30,28 @@ describe('groundClearanceM', () => {
 			Math.abs(groundClearanceM(DEFAULT_ROCKET, 0) - (bodyRadiusM - finThicknessM + finSpanM)) <
 				1e-9
 		);
+	});
+});
+
+describe('buildAxisArrows', () => {
+	const arrows = buildAxisArrows();
+	const extentOf = (name: string) => new Box3().setFromObject(arrows.getObjectByName(name)!);
+
+	test('each arrow leaves the origin along its axis of the body frame', () => {
+		for (const [name, axisIndex] of [
+			['x', 0],
+			['y', 1],
+			['z', 2]
+		] as const) {
+			const { min, max } = extentOf(name);
+
+			assert.ok(Math.abs(max.getComponent(axisIndex) - AXIS_LENGTH_M) < 1e-6);
+			assert.ok(Math.abs(min.getComponent(axisIndex)) < 1e-6);
+		}
+	});
+
+	test('reaches past both ends of the rocket', () => {
+		assert.ok(AXIS_LENGTH_M > groundClearanceM(DEFAULT_ROCKET, 1));
 	});
 });
 

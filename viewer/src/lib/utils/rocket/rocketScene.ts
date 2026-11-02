@@ -13,12 +13,14 @@ import {
 	PerspectiveCamera,
 	Quaternion,
 	Scene,
+	Sprite,
 	Vector3,
 	WebGLRenderer
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { colors } from '../../styles/colors.ts';
+import { buildRocketAxes } from './rocketAxes.ts';
 import { buildRocketLabel } from './rocketLabel.ts';
 import { buildRocket, DEFAULT_ROCKET, groundClearanceM } from './rocketModel.ts';
 
@@ -61,6 +63,8 @@ export type RocketScene = {
 	 * world frame. The camera moves up and down with it, so it stays in view at any altitude.
 	 */
 	setPose: (altitudeM: number, attitude: Quaternion) => void;
+	/** Shows or hides the axes of the body frame, on the middle of the rocket */
+	setAxesVisible: (visible: boolean) => void;
 	/** Stops drawing and frees the resources */
 	destroy: () => void;
 };
@@ -118,7 +122,9 @@ function buildGrid(sizeM: number, divisions: number, color: string): LineSegment
 /** Frees what the scene holds in the GPU */
 function disposeScene(scene: Scene): void {
 	scene.traverse((object) => {
-		if (!(object instanceof Mesh || object instanceof LineSegments)) return;
+		if (!(object instanceof Mesh || object instanceof LineSegments || object instanceof Sprite)) {
+			return;
+		}
 
 		(object.geometry as BufferGeometry).dispose();
 
@@ -160,6 +166,10 @@ export function createRocketScene(canvas: HTMLCanvasElement, maxAltitudeM: numbe
 
 	const pivot = new Group();
 	pivot.add(rocket);
+
+	const axes = buildRocketAxes();
+	pivot.add(axes);
+
 	pivot.position.z = groundClearanceM(DEFAULT_ROCKET, 1);
 	scene.add(pivot);
 
@@ -200,6 +210,9 @@ export function createRocketScene(canvas: HTMLCanvasElement, maxAltitudeM: numbe
 			pivot.position.z = nextZ;
 			camera.position.z += deltaZ;
 			controls.target.z += deltaZ;
+		},
+		setAxesVisible(visible) {
+			axes.visible = visible;
 		},
 		destroy() {
 			renderer.setAnimationLoop(null);

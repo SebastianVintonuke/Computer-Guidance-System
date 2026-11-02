@@ -4,6 +4,10 @@
 // in the order they are imported, which is why the sorting of the imports is off here
 import '$lib/styles/normalize.css';
 import '$lib/styles/index.scss';
+import '@fontsource/roboto/400.css';
+import '@fontsource/roboto/500.css';
+import '@fontsource/roboto/600.css';
+import '@fontsource/roboto/700.css';
 import 'material-symbols/outlined.css';
 
 import { mount } from 'svelte';

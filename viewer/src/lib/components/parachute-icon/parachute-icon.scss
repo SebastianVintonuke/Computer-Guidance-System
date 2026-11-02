@@ -1,0 +1,26 @@
+@use '../../styles/colors' as *;
+
+$parachute-icon-width: 48px;
+$parachute-icon-height: 64px;
+
+.parachute-icon {
+	width: $parachute-icon-width;
+	height: $parachute-icon-height;
+	color: $grayscale-950;
+}
+
+.parachute-icon-lines {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.parachute-icon-label {
+	fill: currentColor;
+	font-size: 14px;
+	font-weight: 700;
+	text-anchor: middle;
+	dominant-baseline: central;
+}

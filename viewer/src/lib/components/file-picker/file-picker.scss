@@ -17,8 +17,15 @@
 	background: $grayscale-950;
 }
 
-.file-picker-prominent {
-	border-color: $fiuba-institutional-palette-1;
-	background: $fiuba-institutional-palette-1;
-	color: $grayscale-white;
+.file-picker-with-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 40px;
+	height: 40px;
+}
+
+.file-picker-icon {
+	font-size: 20px;
 }

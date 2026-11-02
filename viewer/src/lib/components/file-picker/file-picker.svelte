@@ -1,10 +1,10 @@
 <script lang="ts" module>
 	export type HandlerFilePicker = {
 		label: string;
+		/** Drawn instead of the label, which is then shown on hover and read out by assistive technology */
+		icon?: string;
 		/** File types offered by the browser's dialog, as the `accept` attribute of an input */
 		accept: string;
-		/** The main action of its page, rather than one control among others */
-		prominent?: boolean;
 		onFileChosen: (file: File) => void;
 	};
 </script>
@@ -26,9 +26,23 @@
 </script>
 
 <label
-	class="file-picker font-body-3 padd-x-md padd-y-sm cursor-pointer"
-	class:file-picker-prominent={handler.prominent}
+	class="file-picker font-body-3 cursor-pointer"
+	class:padd-x-md={!handler.icon}
+	class:padd-y-sm={!handler.icon}
+	class:file-picker-with-icon={handler.icon}
+	title={handler.icon ? handler.label : undefined}
 >
-	{handler.label}
-	<input type="file" class="visually-hidden" accept={handler.accept} onchange={onInputChange} />
+	{#if handler.icon}
+		<span class="file-picker-icon material-symbols-outlined" aria-hidden="true">{handler.icon}</span
+		>
+	{:else}
+		{handler.label}
+	{/if}
+	<input
+		type="file"
+		class="visually-hidden"
+		accept={handler.accept}
+		aria-label={handler.icon ? handler.label : undefined}
+		onchange={onInputChange}
+	/>
 </label>

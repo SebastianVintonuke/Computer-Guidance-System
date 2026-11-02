@@ -3,6 +3,7 @@
 $flight-page-panel-width: 340px;
 $flight-page-narrow: 760px;
 $flight-page-narrow-view-height: 42dvh;
+$flight-page-footer-center-width: 760px;
 
 .flight-page-panel {
 	box-sizing: border-box;
@@ -10,7 +11,16 @@ $flight-page-narrow-view-height: 42dvh;
 	border-right: 1px solid $grayscale-900;
 }
 
-// Lets the ellipsis of a long name act, instead of the name widening the panel
+.flight-page-heading {
+	align-self: stretch;
+}
+
+// Lets the ellipsis of a long name act, instead of the name pushing the button out of the panel
+.flight-page-heading-text {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
 .flight-page-file-name {
 	max-width: 100%;
 }
@@ -27,7 +37,10 @@ $flight-page-narrow-view-height: 42dvh;
 	font-weight: 600;
 }
 
+// The side columns match so that the middle one stays centered on the page
 .flight-page-footer {
+	display: grid;
+	grid-template-columns: 1fr minmax(0, $flight-page-footer-center-width) 1fr;
 	border-top: 1px solid $grayscale-900;
 }
 
@@ -41,6 +54,10 @@ $flight-page-narrow-view-height: 42dvh;
 	.flight-page-view {
 		order: -1;
 		flex: 0 0 $flight-page-narrow-view-height !important;
+	}
+
+	.flight-page-footer {
+		grid-template-columns: auto minmax(0, 1fr);
 	}
 
 	.flight-page-panel {

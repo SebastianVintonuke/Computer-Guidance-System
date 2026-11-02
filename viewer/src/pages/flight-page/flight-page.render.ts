@@ -1,4 +1,5 @@
 import type { HandlerButtonIcon } from '$lib/components/button-icon/button-icon.svelte';
+import type { HandlerParachuteIcon } from '$lib/components/parachute-icon/parachute-icon.svelte';
 import type { HandlerReadingCard, Reading } from '$lib/components/reading-card/reading-card.svelte';
 import type { StepperStep } from '$lib/components/stepper/stepper.svelte';
 import type { HandlerTimeline } from '$lib/components/timeline/timeline.svelte';
@@ -24,6 +25,16 @@ const STAGE_NAMES: Record<string, string> = {
 	STABILIZATION: 'Estabilización',
 	DESCENT: 'Descenso',
 	WAITING: 'En espera'
+};
+
+const STABILIZATION_PARACHUTE = { label: '1', title: 'Paracaídas de estabilización' };
+const DESCENT_PARACHUTE = { label: '2', title: 'Paracaídas de descenso' };
+
+/** The parachute that acts in each state. The log records the order to open, not the opening */
+const PARACHUTE_BY_STAGE: Record<string, HandlerParachuteIcon> = {
+	APOGEE: STABILIZATION_PARACHUTE,
+	STABILIZATION: STABILIZATION_PARACHUTE,
+	DESCENT: DESCENT_PARACHUTE
 };
 
 const SENSOR_NAMES: Record<string, string> = { MPU6050: 'IMU', BMP280: 'Barómetro' };
@@ -146,12 +157,31 @@ export function viewPlaybackToggle(playing: boolean): Omit<HandlerButtonIcon, 'o
 	return playing ? { icon: 'pause', title: 'Pausar' } : { icon: 'play_arrow', title: 'Reproducir' };
 }
 
+/** The button that shows the axes of the log, with everything but what it does when pressed */
+export function viewAxesToggle(visible: boolean): Omit<HandlerButtonIcon, 'onClick'> {
+	return {
+		icon: 'deployed_code',
+		title: visible ? 'Ocultar Ejes' : 'Mostrar Ejes',
+		pressed: visible
+	};
+}
+
 export function viewClock(flight: Flight, currentUs: number): string {
 	return `${formatSeconds(currentUs)} / ${formatSeconds(flight.endUs)}`;
 }
 
 export function viewAltitude(altitudeM: number): string {
 	return `${formatNumber(altitudeM, 1)} m`;
+}
+
+/** The parachute acting at the current moment, or `undefined` if there is none */
+export function viewActiveParachute(
+	flight: Flight,
+	currentUs: number
+): HandlerParachuteIcon | undefined {
+	const stage = flight.stages[stateIndexAt(flight, currentUs)];
+
+	return stage && PARACHUTE_BY_STAGE[stage.label];
 }
 
 /** The board and the version of the firmware that wrote the log, as far as it says */
@@ -161,7 +191,7 @@ export function viewFlightOrigin(flight: Flight): FlightOriginView {
 	const details = [simulated ? undefined : firmware?.target, firmware?.git];
 
 	return {
-		badge: simulated ? 'Vuelo simulado' : undefined,
+		badge: simulated ? 'Vuelo Simulado' : undefined,
 		details: details.filter(Boolean).join(' · ')
 	};
 }
