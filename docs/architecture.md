@@ -155,11 +155,12 @@ Según [ADR 0008](adr/0008-una-sola-fuente-para-las-constantes.md):
 
 ## Cómo agregar un almacenamiento
 
-1. Implementar `ILogSink` en `firmware/lib/drivers/`.
+1. Implementar `ILogSink` en `firmware/lib/drivers/`, o en el target si depende de librerías de esa placa, como
+   `SdLogSink` en `targets/pico2/`.
 2. Enchufarlo en el `main.cpp` del target.
 
-El controlador, `cgslog`, `core` y el formato de log no cambian. Hoy está `SerialLogSink`, para el banco;
-la microSD se agrega así más adelante ([ADR 0006](adr/0006-microsd-para-el-log-y-no-flash-interna.md)).
+El controlador, `cgslog`, `core` y el formato de log no cambian. Hoy están `SerialLogSink`, para el banco, y
+`SdLogSink`, para la microSD ([ADR 0006](adr/0006-microsd-para-el-log-y-no-flash-interna.md)).
 
 ## Lo que este diseño deja abierto (etapas futuras)
 

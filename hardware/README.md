@@ -21,7 +21,7 @@ Componentes, conexiones y restricciones del hardware de cada etapa. Acá van a i
 
 ## Conexiones
 
-Ya funcionaron en la placa los sensores, el interruptor, el zumbador y los LED. La SD todavía no se probó. Los buses son los que `arduino-pico` usa por defecto para `Wire` y `SPI`, así que no
+Ya funcionaron en la placa los sensores, el interruptor, el zumbador y los LED. La SD grabó un log de banco con un módulo SD/TF Board V1.6.2, sin huecos de más de 28 ms en 3 minutos armada. Los buses son los que `arduino-pico` usa por defecto para `Wire` y `SPI`, así que no
 hace falta configurarlos.
 
 | Función | GPIO | Pin físico | Notas |

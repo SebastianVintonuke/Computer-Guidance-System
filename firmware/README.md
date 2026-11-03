@@ -11,9 +11,10 @@ firmware/
 │   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica
 │   ├── ports/     # interfaces: IMainController, IImu, IBarometer, ILogSink, IArmInput, IParachuteOutput, IIndicator
 │   ├── cgslog/    # writer del formato de log (../log-format/SPEC.md)
-│   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor, zumbador y LED, log por consola (sd a futuro) — dependen de Arduino
+│   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor, zumbador y LED, log por consola — dependen de Arduino
 ├── targets/
-│   ├── pico2/     # main.cpp y Pico2MainController: crea drivers, los conecta al core y corre el loop
+│   ├── pico2/     # main.cpp y Pico2MainController: crea drivers, los conecta al core y corre el loop.
+│   │              # También SdLogSink, que usa SdFat y SPI de arduino-pico
 │   └── sim/       # vuelo simulado en la PC: Arduino, bus I2C y sensores falsos, y un modelo del vuelo
 └── test/          # tests nativos (Unity) de core y cgslog, con la misma estructura que lib/
 ```
@@ -25,7 +26,8 @@ personalizadas.
 
 | Env | Plataforma | Para qué |
 |---|---|---|
-| `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350); env por defecto |
+| `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350), con el log por consola; env por defecto |
+| `pico2-sd` | igual que `pico2` | la misma placa, con el log en la microSD: `make flash BOARD=pico2-sd` |
 | `native` | `native` | tests del código puro en la PC, sin hardware: `make test` |
 | `sim` | `native` | vuelo simulado en la PC, con el controlador y los drivers reales: `make sim` |
 
@@ -64,6 +66,10 @@ Con `SerialLogSink`, el puerto USB lleva solo los bytes del log, y `make monitor
 La placa espera hasta 30 s a que se abra el puerto, para no perder el header. Si no se abre a tiempo, el log queda cerrado
 y no se puede armar: hay que reiniciar la placa con `make monitor` corriendo. A tasa completa son unas 135 líneas por
 segundo, así que para mirar algo puntual conviene [filtrar con un pipe](../tools/README.md#ver-una-placa-en-vivo).
+
+Con `make flash BOARD=pico2-sd`, el log va a la microSD. Cada arranque crea el primer nombre libre desde `CGS00001.BIN`,
+y si no puede abrir la tarjeta, el autodiagnóstico falla y no se puede armar. Para leerlo, desconectar el USB, sacar la
+tarjeta y decodificar el archivo en la PC con `cgs decode`.
 
 ## Simular un vuelo
 
@@ -105,6 +111,6 @@ ni los tiempos reales del bus o de escribir el log, y no reemplaza las pruebas e
 - **Constantes:** con nombre, y las compartidas en [constants.jsonc](../shared/constants.jsonc) ([ADR 0008](../docs/adr/0008-una-sola-fuente-para-las-constantes.md)).
   `lib/core/generated_constants.h` se genera en cada compilación.
 - El tiempo se inyecta (`uint32_t` en µs). El core no llama a `millis()`/`micros()`.
-- **Log:** `main.cpp` elige la implementación de `ILogSink` ([ADR 0006](../docs/adr/0006-microsd-para-el-log-y-no-flash-interna.md)). Hoy es `SerialLogSink`,
-  para el banco. La microSD se agregará con la librería SdFat, que ya incluye `arduino-pico`.
+- **Log:** `main.cpp` elige la implementación de `ILogSink` ([ADR 0006](../docs/adr/0006-microsd-para-el-log-y-no-flash-interna.md)). El env `pico2` usa
+  `SerialLogSink`, para el banco, y `pico2-sd` usa `SdLogSink`, con la librería SdFat que ya incluye `arduino-pico`.
 - **Sensores:** los drivers del MPU6050 y del BMP280 son propios y mínimos, porque hacen falta los datos crudos y la calibración, que las librerías genéricas suelen esconder.

@@ -16,8 +16,9 @@ Hardware: Raspberry Pi Pico 2 (RP2350) + MPU6050 + BMP280 + módulo microSD. Has
 
 **Avance:** ya están el env `native`, los modelos del MPU6050 y el BMP280 y la máquina de estados (1.2), `cgslog` y
 sus fixtures (1.3), el decoder (1.4), y los drivers de los sensores, del interruptor de armado, del zumbador, de los LED de los
-paracaídas y del log por consola, con el controlador que los conecta (parte de 1.5). Todo eso ya funcionó en la placa. Falta el
-driver de SD, sin el cual no se puede volar, y medir la duración del loop. También están la [simulación de un vuelo](../firmware/README.md#simular-un-vuelo),
+paracaídas y del log por consola, con el controlador que los conecta (parte de 1.5). Todo eso ya funcionó en la placa. El
+driver de SD también grabó en la placa un log de banco completo, con el módulo de 3,3 V. Falta medir la
+duración del loop. También están la [simulación de un vuelo](../firmware/README.md#simular-un-vuelo),
 que no estaba prevista en esta etapa, y un primer [visor](../viewer/README.md), de la etapa 3.
 
 ### Pruebas de banco (1.6)
