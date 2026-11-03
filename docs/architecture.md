@@ -168,10 +168,9 @@ El controlador, `cgslog`, `core` y el formato de log no cambian. Hoy están `Ser
   Alimenta los mismos modelos y la misma máquina de estados, y permite comparar lo que decidió el cohete con lo
   que decide el código actual o con otros parámetros. Es distinto de [`targets/sim`](../firmware/README.md#simular-un-vuelo),
   que ya existe e inventa un vuelo en lugar de reproducir uno real.
-- **Dos núcleos:** la idea es monitorear con un núcleo (sensores y máquina de estados) y guardar con el otro. Para no
-  cerrar esa puerta: la lógica de vuelo no hace I/O, `cgslog` entrega cada registro en una sola escritura, así que la
-  cola entre núcleos puede ser otro `ILogSink` de tamaño fijo, que no bloquee y cuente lo que descarta, y cada
-  periférico debería pertenecer a un solo núcleo. Con una microSD funciona directamente, porque esperar a la tarjeta solo frena al núcleo que guarda.
+- **Dos núcleos:** ya se usan para el log en la SD ([ADR 0010](adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)). Para
+  sumar otro trabajo al núcleo 1, vale la misma regla: cada periférico pertenece a un solo núcleo, y lo que cruza de uno al otro
+  pasa por una cola que no bloquea.
 - **Visor web 2D/3D:** consume el decoder de `tools/`. La matemática de vuelo con la que se decide queda en C++, y el visor
   solo dibuja. Como el log todavía no trae la orientación, [viewer/](../viewer/) la calcula integrando el giroscopio, solo para
   mostrarla. Cuando el firmware tenga un estimador (etapa 4), debería registrarla y el visor debería usar esa. Sin GPS, la

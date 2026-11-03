@@ -17,6 +17,7 @@
 #include "flight_model.h"
 #include "gpio_indicator.h"
 #include "pico2_main_controller.h"
+#include "queued_log_sink.h"
 #include "sim_parachute_output.h"
 #include "stdout_log_sink.h"
 
@@ -28,6 +29,8 @@ static constexpr double kArmSwitchCloseS = 5.0;
 static constexpr double kAfterLandingS = 20.0;
 static constexpr double kMaxDurationS = 600.0;
 static constexpr unsigned long kDefaultSeed = 1;
+// As on the board, so that the same overflow would show here. Must be a power of two.
+static constexpr size_t kLogQueueSize = 32768;
 
 int main(int argc, char** argv) {
 	char* seed_end = nullptr;
@@ -44,7 +47,11 @@ int main(int argc, char** argv) {
 	Wire.attach(kImuAddress, imu);
 	Wire.attach(kBaroAddress, baro);
 
-	StdoutLogSink log_sink;
+	// The same queue as the board's SD log. The other core's pump runs here after each loop.
+	StdoutLogSink stdout_sink;
+	static uint8_t log_queue_buffer[kLogQueueSize];
+	ByteQueue log_queue(log_queue_buffer);
+	QueuedLogSink log_sink(stdout_sink, log_queue);
 	SimParachuteOutput drogue(rocket, &FlightModel::deployDrogue);
 	SimParachuteOutput main_parachute(rocket, &FlightModel::deployMain);
 	GpioIndicator indicator(kBuzzerPin, kLedPin);
@@ -65,10 +72,13 @@ int main(int argc, char** argv) {
 			beeps_at_landing = sim::risingEdges(kBuzzerPin);
 		sim::setArmSwitch(now_s >= kArmSwitchCloseS);
 		controller.update();
+		log_sink.pump();
 		sim::advanceTime(kLoopPeriodUs);
 		now_s = micros() / 1e6;
 	}
 	log_sink.sync();
+	log_sink.pump();
+	if (log_sink.droppedBytes() > 0) fprintf(stderr, "log: dropped %u bytes\n", log_sink.droppedBytes());
 
 	fprintf(stderr, "truth: liftoff=%.3f s apogee=%.3f s at %.1f m landing=%.3f s at %.1f m/s",
 	        rocket.liftoffS(), rocket.apogeeS(), rocket.apogeeM(), rocket.landingS(),

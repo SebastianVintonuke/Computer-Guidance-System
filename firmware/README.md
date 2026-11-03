@@ -11,6 +11,7 @@ firmware/
 │   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica
 │   ├── ports/     # interfaces: IMainController, IImu, IBarometer, ILogSink, IArmInput, IParachuteOutput, IIndicator
 │   ├── cgslog/    # writer del formato de log (../log-format/SPEC.md)
+│   ├── logqueue/  # PURO: cola de bytes entre núcleos y QueuedLogSink, que escribe la SD desde el núcleo 1
 │   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor, zumbador y LED, log por consola — dependen de Arduino
 ├── targets/
 │   ├── pico2/     # main.cpp y Pico2MainController: crea drivers, los conecta al core y corre el loop.
@@ -112,5 +113,6 @@ ni los tiempos reales del bus o de escribir el log, y no reemplaza las pruebas e
   `lib/core/generated_constants.h` se genera en cada compilación.
 - El tiempo se inyecta (`uint32_t` en µs). El core no llama a `millis()`/`micros()`.
 - **Log:** `main.cpp` elige la implementación de `ILogSink` ([ADR 0006](../docs/adr/0006-microsd-para-el-log-y-no-flash-interna.md)). El env `pico2` usa
-  `SerialLogSink`, para el banco, y `pico2-sd` usa `SdLogSink`, con la librería SdFat que ya incluye `arduino-pico`.
+  `SerialLogSink`, para el banco, y `pico2-sd` usa `SdLogSink`, con la librería SdFat que ya incluye `arduino-pico`, detrás de un `QueuedLogSink`
+  para escribir desde el núcleo 1 ([ADR 0010](../docs/adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)).
 - **Sensores:** los drivers del MPU6050 y del BMP280 son propios y mínimos, porque hacen falta los datos crudos y la calibración, que las librerías genéricas suelen esconder.

@@ -17,8 +17,8 @@ Hardware: Raspberry Pi Pico 2 (RP2350) + MPU6050 + BMP280 + módulo microSD. Has
 **Avance:** ya están el env `native`, los modelos del MPU6050 y el BMP280 y la máquina de estados (1.2), `cgslog` y
 sus fixtures (1.3), el decoder (1.4), y los drivers de los sensores, del interruptor de armado, del zumbador, de los LED de los
 paracaídas y del log por consola, con el controlador que los conecta (parte de 1.5). Todo eso ya funcionó en la placa. El
-driver de SD también grabó en la placa un log de banco completo, con el módulo de 3,3 V. Falta medir la
-duración del loop. También están la [simulación de un vuelo](../firmware/README.md#simular-un-vuelo),
+driver de SD también grabó en la placa un log de banco completo, con el módulo de 3,3 V, escribiendo desde el segundo núcleo
+([ADR 0010](adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)). En una prueba de 30 minutos, el loop tardó como máximo 0,54 ms. También están la [simulación de un vuelo](../firmware/README.md#simular-un-vuelo),
 que no estaba prevista en esta etapa, y un primer [visor](../viewer/README.md), de la etapa 3.
 
 ### Pruebas de banco (1.6)
@@ -36,7 +36,6 @@ que no estaba prevista en esta etapa, y un primer [visor](../viewer/README.md), 
 - **3 — Visor web 2D/3D:** TypeScript, Svelte y Three.js, sobre el decoder de `tools/`. Iniciado en [viewer/](../viewer/):
   abre un log, lo reconstruye en 3D y lo reproduce. Faltan los gráficos 2D.
 - **4 — Mejor estimación y más hardware:** tasas más altas y estimadores (Kalman para altura y velocidad, filtro
-  de actitud), ya viables en el Pico 2. ESP32 como nuevo target si hace falta WiFi o Bluetooth. Uso de
-  los dos núcleos: monitorear con uno y guardar en la SD con el otro.
+  de actitud), ya viables en el Pico 2. ESP32 como nuevo target si hace falta WiFi o Bluetooth.
 - **5 — Telemetría, GPS, cámaras y control en vuelo.** El control en vuelo requiere simular a lazo cerrado
   (física + core).

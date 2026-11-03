@@ -21,7 +21,7 @@ Componentes, conexiones y restricciones del hardware de cada etapa. Acá van a i
 
 ## Conexiones
 
-Ya funcionaron en la placa los sensores, el interruptor, el zumbador y los LED. La SD grabó un log de banco con un módulo SD/TF Board V1.6.2, sin huecos de más de 28 ms en 3 minutos armada. Los buses son los que `arduino-pico` usa por defecto para `Wire` y `SPI`, así que no
+Ya funcionaron en la placa los sensores, el interruptor, el zumbador y los LED. La SD grabó un log de banco con un módulo SD/TF Board V1.6.2, escribiendo desde el segundo núcleo: en 30 minutos armada, la tarjeta se trabó hasta 128 ms y la IMU no tuvo intervalos de más de 10,18 ms. Los buses son los que `arduino-pico` usa por defecto para `Wire` y `SPI`, así que no
 hace falta configurarlos.
 
 | Función | GPIO | Pin físico | Notas |
@@ -97,7 +97,8 @@ un circuito de disparo propio. Ver [Antes de conectar un paracaídas](../docs/st
   y escribe, se pierden muestras, y los timestamps lo hacen visible. Mitigaciones, de la más simple a la más compleja:
   1. Tarjeta de marca y archivo pre-asignado.
   2. Buffer circular en RAM, que ahora sobra.
-  3. Escribir la SD desde el segundo núcleo y dejar el primero para sensores y lógica de vuelo.
+  3. Escribir la SD desde el segundo núcleo y dejar el primero para sensores y lógica de vuelo. Es lo que hace el firmware
+     ([ADR 0010](../docs/adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)).
 
 ## Uso de recursos
 

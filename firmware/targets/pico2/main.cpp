@@ -4,6 +4,7 @@
 #include "gpio_indicator.h"
 #include "gpio_parachute_output.h"
 #include "pico2_main_controller.h"
+#include "queued_log_sink.h"
 #include "sd_log_sink.h"
 #include "serial_log_sink.h"
 
@@ -11,11 +12,17 @@ static constexpr uint32_t kConsoleBaud = 115200;
 // Long enough to start make monitor by hand after the board starts.
 static constexpr uint32_t kConsoleTimeoutMs = 30000;
 static constexpr uint32_t kParachuteLedPulseMs = 1000;
+// About 13 s of log at the full rate, to ride out a slow card. Must be a power of two.
+static constexpr size_t kLogQueueSize = 32768;
 
 // Where the log goes. To store it somewhere else, plug another ILogSink in here. The pico2-sd env picks
-// the microSD card, and pico2 the console for the bench.
+// the microSD card, and pico2 the console for the bench. With the card, core 0 only queues the bytes and
+// core 1 writes them, so that waiting for the card never delays the sensors or the flight decisions.
 #ifdef CGS_LOG_TO_SD
-static SdLogSink log_sink(SPI, kSdCsPin, kSdSckPin, kSdMosiPin, kSdMisoPin);
+static SdLogSink card(SPI, kSdCsPin, kSdSckPin, kSdMosiPin, kSdMisoPin);
+static uint8_t log_queue_buffer[kLogQueueSize];
+static ByteQueue log_queue(log_queue_buffer);
+static QueuedLogSink log_sink(card, log_queue);
 #else
 static SerialLogSink log_sink(Serial, kConsoleTimeoutMs);
 #endif
@@ -32,3 +39,8 @@ void setup() {
 }
 
 void loop() { controller.update(); }
+
+#ifdef CGS_LOG_TO_SD
+// Core 1. The card belongs to it once begin() has opened the file on core 0.
+void loop1() { log_sink.pump(); }
+#endif

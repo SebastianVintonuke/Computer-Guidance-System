@@ -16,6 +16,7 @@ editan una vez aceptados. Si una decisión cambia, se escribe un ADR nuevo que r
 | [0007](0007-eje-z-del-cuerpo-hacia-la-nariz.md) | El eje z del cuerpo apunta a la nariz | Aceptado |
 | [0008](0008-una-sola-fuente-para-las-constantes.md) | Una sola fuente para las constantes | Aceptado |
 | [0009](0009-logs-de-versiones-viejas-con-advertencia.md) | Los logs de versiones viejas se abren con una advertencia | Aceptado |
+| [0010](0010-la-sd-se-escribe-desde-el-segundo-nucleo.md) | La microSD se escribe desde el segundo núcleo | Aceptado |
 
 ## Plantilla
 
