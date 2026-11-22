@@ -9,7 +9,7 @@ constexpr uint8_t kNoDeviceError = 2;  // The value of Arduino's endTransmission
 constexpr size_t kPinCount = 48;
 
 uint64_t now_us = 0;
-bool arm_switch_closed = false;
+bool arm_pin_grounded = false;
 bool pin_high[kPinCount] = {};
 uint32_t pin_rising_edges[kPinCount] = {};
 
@@ -23,8 +23,8 @@ void delay(uint32_t ms) { now_us += static_cast<uint64_t>(ms) * 1000; }
 
 void pinMode(uint8_t, int) {}
 
-// The switch connects the pin to GND.
-int digitalRead(uint8_t) { return arm_switch_closed ? LOW : HIGH; }
+// The only input is the arm pin, with its pull-up.
+int digitalRead(uint8_t) { return arm_pin_grounded ? LOW : HIGH; }
 
 void digitalWrite(uint8_t pin, int value) {
 	const bool high = value == HIGH;
@@ -36,7 +36,7 @@ uint32_t sim::risingEdges(uint8_t pin) { return pin_rising_edges[pin]; }
 
 void sim::advanceTime(uint32_t us) { now_us += us; }
 
-void sim::setArmSwitch(bool closed) { arm_switch_closed = closed; }
+void sim::setArmPinGrounded(bool grounded) { arm_pin_grounded = grounded; }
 
 TwoWire Wire;
 

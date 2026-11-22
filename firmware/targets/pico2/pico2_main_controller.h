@@ -3,7 +3,7 @@
 #include "bmp280_driver.h"
 #include "flight/flight_state_machine.h"
 #include "flight_log.h"
-#include "gpio_arm_input.h"
+#include "arm_input_port.h"
 #include "indicator_port.h"
 #include "log_sink_port.h"
 #include "main_controller_port.h"
@@ -17,11 +17,12 @@ class Pico2MainController : public IMainController {
 		/// Creates the controller without touching the hardware. Call begin() to start it.
 		///
 		/// @param log_sink Where the log goes. Must outlive this object.
+		/// @param arm_input Says whether the rocket is armed. Must outlive this object.
 		/// @param drogue Opens the parachute that stabilizes the rocket. Must outlive this object.
 		/// @param main_parachute Opens the parachute for the descent. Must outlive this object.
 		/// @param indicator Tells the people around how the rocket is. Must outlive this object.
-		Pico2MainController(ILogSink& log_sink, IParachuteOutput& drogue, IParachuteOutput& main_parachute,
-		                    IIndicator& indicator);
+		Pico2MainController(ILogSink& log_sink, IArmInput& arm_input, IParachuteOutput& drogue,
+		                    IParachuteOutput& main_parachute, IIndicator& indicator);
 
 		/// Starts the indicator with a short beep, and then the I2C bus, the sensors, the arm switch, the
 		/// parachute outputs and the log.
@@ -52,7 +53,7 @@ class Pico2MainController : public IMainController {
 
 		Mpu6050Driver imu_;
 		Bmp280Driver baro_;
-		GpioArmInput arm_input_;
+		IArmInput& arm_input_;
 		IParachuteOutput& drogue_;
 		IParachuteOutput& main_parachute_;
 		IIndicator& indicator_;

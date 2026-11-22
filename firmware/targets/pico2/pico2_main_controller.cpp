@@ -33,11 +33,11 @@ bool isDue(uint32_t now_us, uint32_t last_us, uint32_t period_us) {
 
 }  // namespace
 
-Pico2MainController::Pico2MainController(ILogSink& log_sink, IParachuteOutput& drogue,
+Pico2MainController::Pico2MainController(ILogSink& log_sink, IArmInput& arm_input, IParachuteOutput& drogue,
                                          IParachuteOutput& main_parachute, IIndicator& indicator)
 	: imu_(Wire),
 	  baro_(Wire),
-	  arm_input_(kArmSwitchPin),
+	  arm_input_(arm_input),
 	  drogue_(drogue),
 	  main_parachute_(main_parachute),
 	  indicator_(indicator),

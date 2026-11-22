@@ -34,10 +34,10 @@ namespace sim {
 /// @param us Time to move forward.
 void advanceTime(uint32_t us);
 
-/// Sets the position of the arm switch.
+/// Sets what the arm input pin reads.
 ///
-/// @param closed true if the switch is closed.
-void setArmSwitch(bool closed);
+/// @param grounded true if the pin is connected to GND: switch closed, or plug in.
+void setArmPinGrounded(bool grounded);
 
 /// Counts how many times a pin went from low to high.
 ///

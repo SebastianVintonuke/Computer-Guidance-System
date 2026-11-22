@@ -2,6 +2,7 @@
 
 #include "board_pins.h"
 #include "gpio_indicator.h"
+#include "gpio_plug_arm_input.h"
 #include "gpio_parachute_output.h"
 #include "pico2_main_controller.h"
 #include "queued_log_sink.h"
@@ -26,12 +27,15 @@ static QueuedLogSink log_sink(card, log_queue);
 #else
 static SerialLogSink log_sink(Serial, kConsoleTimeoutMs);
 #endif
+// What arms the rocket: pulling a shorted plug out of a jack. For a switch that arms when closed, use
+// GpioArmInput instead.
+static GpioPlugArmInput arm_input(kArmSwitchPin);
 // What opens each parachute. For now, two LEDs on the bench stand in for the charges. Before connecting
 // anything that fires, see "Antes de conectar un paracaídas" in docs/state-machine.md.
 static GpioParachuteOutput drogue(kDrogueLedPin, kParachuteLedPulseMs);
 static GpioParachuteOutput main_parachute(kMainLedPin, kParachuteLedPulseMs);
 static GpioIndicator indicator(kBuzzerPin, kLedPin);
-static Pico2MainController controller(log_sink, drogue, main_parachute, indicator);
+static Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator);
 
 void setup() {
 	Serial.begin(kConsoleBaud);

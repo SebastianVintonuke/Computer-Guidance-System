@@ -128,12 +128,22 @@ se separan más de `calib_gyro_spread_dps`, el cohete se movió: descarta todo l
   umbral si hace falta: cada log guarda el que usó.
 - En POWERED_ON la IMU se lee a 10 Hz, así que la ventana tiene unas 20 muestras.
 
-1. **Antes de armar:** dejar el cohete quieto, con 1 pitido corto cada 2 s.
-2. **Cerrar el interruptor:** con un toque suave, y soltarlo enseguida. La calibración empieza `arm_debounce_ms` después.
-3. **Después de cerrarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`, y más
+**Entrada de armado:** en la placa de vuelo es un plug "remove before flight". Un plug con la punta y el cuerpo puenteados va en un jack
+entre GP14 y GND: puesto, desarma, y al sacarlo, arma (`GpioPlugArmInput`). En este documento, "interruptor cerrado" quiere decir
+armado, así que con el plug equivale a **plug afuera**. `main.cpp` elige la implementación: `GpioArmInput` es un interruptor que arma
+cerrado.
+
+- **Un cable cortado se lee como el plug afuera.** Para que un jack desconectado o mal soldado no arme, solo arma después de haber visto el
+  plug puesto desde el encendido. Si un cable se corta después, el cohete se arma igual.
+- **Hay que encender con el plug puesto.** Si se enciende sin el plug, no arma hasta ponerlo y volver a sacarlo.
+
+1. **Antes de armar:** con el plug puesto, dejar el cohete quieto, con 1 pitido corto cada 2 s.
+2. **Sacar el plug:** con suavidad. La calibración empieza `arm_debounce_ms` después.
+3. **Después de sacarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`, y más
    si se movió.
-4. **Si se movió antes de esos 2 pitidos:** no hace falta abrir el interruptor. Basta con dejarlo quieto: la calibración vuelve a empezar
+4. **Si se movió antes de esos 2 pitidos:** no hace falta volver a poner el plug. Basta con dejarlo quieto: la calibración vuelve a empezar
    sola.
+5. **Para desarmar en la rampa:** volver a poner el plug.
 
 ## Sonidos
 

@@ -16,6 +16,7 @@
 #include "fake_mpu6050.h"
 #include "flight_model.h"
 #include "gpio_indicator.h"
+#include "gpio_plug_arm_input.h"
 #include "pico2_main_controller.h"
 #include "queued_log_sink.h"
 #include "sim_parachute_output.h"
@@ -25,7 +26,8 @@ static constexpr uint8_t kImuAddress = 0x68;
 static constexpr uint8_t kBaroAddress = 0x76;
 static constexpr uint32_t kLoopPeriodUs = 1000;
 static constexpr double kLaunchDetectedAfterS = 1.0;
-static constexpr double kArmSwitchCloseS = 5.0;
+// As on the board: the plug is in at boot and pulled out to arm.
+static constexpr double kPlugPulledS = 5.0;
 static constexpr double kAfterLandingS = 20.0;
 static constexpr double kMaxDurationS = 600.0;
 static constexpr unsigned long kDefaultSeed = 1;
@@ -55,7 +57,8 @@ int main(int argc, char** argv) {
 	SimParachuteOutput drogue(rocket, &FlightModel::deployDrogue);
 	SimParachuteOutput main_parachute(rocket, &FlightModel::deployMain);
 	GpioIndicator indicator(kBuzzerPin, kLedPin);
-	Pico2MainController controller(log_sink, drogue, main_parachute, indicator);
+	GpioPlugArmInput arm_input(kArmSwitchPin);
+	Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator);
 	controller.begin();
 
 	// The boot beep makes these counts more than 0 once they are taken.
@@ -70,7 +73,7 @@ int main(int argc, char** argv) {
 		}
 		if (beeps_at_landing == 0 && rocket.landingS() >= 0.0)
 			beeps_at_landing = sim::risingEdges(kBuzzerPin);
-		sim::setArmSwitch(now_s >= kArmSwitchCloseS);
+		sim::setArmPinGrounded(now_s < kPlugPulledS);
 		controller.update();
 		log_sink.pump();
 		sim::advanceTime(kLoopPeriodUs);
