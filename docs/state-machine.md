@@ -179,6 +179,38 @@ con `LAUNCH_NOT_CONFIRMED`, sin disparar nada, y el interruptor de armado vuelve
   por los 200 m. En cambio, en una prueba en la placa, un tirón de 7 g con la mano subió unos 2 m.
 - **El apogeo por tiempo** (`apogee_timeout_ms`) también necesita el vuelo confirmado.
 
+## Disparo con el banco
+
+En la placa Argentum, cada paracaídas lo abre un nicrom que se enciende con el banco de capacitores. Lo maneja `BankParachuteOutput`,
+una salida por nicrom sobre un mismo `CapacitorBank`. La lógica es pura, en `core/firing/bank_sequencer`, con los parámetros de la
+sección `firing` de [constants.jsonc](../shared/constants.jsonc).
+
+**Cuándo se carga:**
+
+- **Al [confirmar el vuelo](#confirmación-del-vuelo)**, no antes. En la rampa el banco está vacío: un golpe, un error o una falla de
+  software no tienen con qué encender nada. La confirmación llega unos 0,6 s después del despegue, y el banco llega a 8,8 V en 0,25 s,
+  así que está listo segundos antes del apogeo.
+- **Se mantiene cargado hasta el apogeo.** La batería de 9 V compensa lo que pierden los capacitores (unos 0,1 V/s).
+- **Se recarga entre el drogue y el principal.**
+- **Deja de cargar al aterrizar** (WAITING). El banco no tiene resistencia de descarga: lo que quede, queda. Hay que tratarlo como
+  cargado hasta medirlo.
+
+**Cada disparo:**
+
+1. **Carga** hasta `min_fire_v` (6 V). Si no llega en `max_charge_wait_ms` (2 s), dispara igual: es mejor intentarlo que no abrir.
+2. **Corta la carga** y espera `charge_off_settle_ms` (50 ms), para que la batería de 9 V no alimente el nicrom.
+3. **Prende el nicrom** durante `pulse_ms` (1 s). El banco se vacía en unos 100 ms.
+4. **Vuelve a cargar** para el otro nicrom.
+
+**Garantías:**
+
+- **Nunca hay dos nicrom prendidos a la vez,** ni un nicrom con la carga prendida.
+- **Cada nicrom se enciende una sola vez.**
+- **Si el principal se pide durante el pulso del drogue, espera** al final del pulso y a la recarga. En la versión sin barómetro sale
+  1,3 s a 1,5 s después del drogue, aunque `main_delay_ms` sea 1 s.
+
+`GpioParachuteOutput`, que pone un pin en alto sin cargar nada, sigue disponible para un LED en una protoboard.
+
 ## Sin barómetro
 
 El env `pico2-sd-imu` vuela solo con la IMU: el barómetro no se inicia, no se lee y no se loguea, y el autodiagnóstico no lo pide.
@@ -213,11 +245,11 @@ derive más con el viento.
 
 ## Antes de conectar un paracaídas
 
-La placa todavía no abre nada: `main.cpp` usa `GpioParachuteOutput` con dos LED en lugar de las cargas de pólvora. Antes de conectar una carga, falta:
+`main.cpp` usa `BankParachuteOutput`: con la batería de 9 V conectada, la placa enciende los nicrom. Antes de conectar una carga de pólvora, falta:
 
 - ~~**Exigir evidencia de vuelo.**~~ Hecho: ver [Confirmación del vuelo](#confirmación-del-vuelo).
-- **Disparar con el banco:** cargarlo con GP22 recién al confirmar el vuelo, cortar la carga antes de cada pulso, comprobar su
-  tensión y loguearla. Hoy `GpioParachuteOutput` solo pone la compuerta en alto.
+- ~~**Disparar con el banco.**~~ Hecho: ver [Disparo con el banco](#disparo-con-el-banco). Falta guardar en el log la tensión del banco
+  y de VSYS, y probar la secuencia completa en la placa con nicrom y sin pólvora.
 - **Reforzar la detección del apogeo.** Un pico de presión breve después de `apogee_lockout_ms` puede disparar un apogeo falso con
   el cohete todavía subiendo. En simulación ayudaron un veto con la velocidad integrada de la IMU y más muestras de confirmación.
 - **Ajustar los tiempos y las alturas** con el vuelo esperado del cohete real. Los valores de arriba son provisorios.

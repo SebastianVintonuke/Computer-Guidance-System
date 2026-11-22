@@ -32,6 +32,10 @@ void digitalWrite(uint8_t pin, int value) {
 	pin_high[pin] = high;
 }
 
+void analogReadResolution(int) {}
+
+int analogRead(uint8_t) { return 0; }
+
 uint32_t sim::risingEdges(uint8_t pin) { return pin_rising_edges[pin]; }
 
 void sim::advanceTime(uint32_t us) { now_us += us; }

@@ -294,7 +294,10 @@ void FlightStateMachine::transitionTo(State to, Reason reason, Output& out) {
 bool FlightStateMachine::confirmFlight(uint32_t t_us, Output& out) {
 	// Either height is enough, so that one sensor failing cannot hold back a real flight.
 	const bool baro_high = config_.use_baro && has_p0_ && altitude_m_ >= config_.confirm_alt_m;
-	if (baro_high || inertial_.heightM() >= config_.confirm_alt_m) flight_confirmed_ = true;
+	if (!flight_confirmed_ && (baro_high || inertial_.heightM() >= config_.confirm_alt_m)) {
+		flight_confirmed_ = true;
+		out.flight_confirmed = true;
+	}
 	if (flight_confirmed_ || !hasElapsed(t_us, phase_start_us_, config_.apogee_lockout_ms)) return true;
 
 	// The arm switch decides again from here: if it was opened meanwhile, the next update disarms.

@@ -134,8 +134,16 @@ void Pico2MainController::readBaro(uint32_t now_us) {
 
 void Pico2MainController::applyDecisions(uint32_t now_us, const flight::Output& out) {
 	// Before logging, because writing to the log can block.
+	if (out.flight_confirmed) {
+		drogue_.prepare(now_us);
+		main_parachute_.prepare(now_us);
+	}
 	if (out.deploy_drogue) drogue_.deploy(now_us);
 	if (out.deploy_main) main_parachute_.deploy(now_us);
+	if (out.transition && out.to == flight::State::Waiting) {
+		drogue_.finish(now_us);
+		main_parachute_.finish(now_us);
+	}
 
 	if (out.calibrated) {
 		const flight::RampCalibration& calibration = out.calibration;

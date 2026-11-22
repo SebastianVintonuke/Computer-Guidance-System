@@ -87,6 +87,8 @@ struct Output {
 		State to = State::PoweredOn;
 		Reason reason = Reason::Boot;
 
+		/// True once per flight, when the launch is confirmed: the outputs that fire may get ready.
+		bool flight_confirmed = false;
 		/// True once per flight, when the parachute that stabilizes the rocket must open: at the apogee.
 		bool deploy_drogue = false;
 		/// True once per flight, when the parachute for the descent must open.

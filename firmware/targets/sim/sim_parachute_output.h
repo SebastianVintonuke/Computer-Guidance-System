@@ -15,7 +15,9 @@ class SimParachuteOutput : public IParachuteOutput {
 		/// @return true, because there is nothing to prepare.
 		bool begin() override { return true; }
 
+		void prepare(uint32_t) override {}
 		void deploy(uint32_t) override { (rocket_.*deploy_parachute_)(); }
+		void finish(uint32_t) override {}
 		void update(uint32_t) override {}
 
 	private:

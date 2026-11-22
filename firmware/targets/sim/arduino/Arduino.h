@@ -17,6 +17,9 @@ void delay(uint32_t ms);
 void pinMode(uint8_t pin, int mode);
 int digitalRead(uint8_t pin);
 void digitalWrite(uint8_t pin, int value);
+// The ADC reads 0: nothing in the simulation has an analog voltage.
+void analogReadResolution(int bits);
+int analogRead(uint8_t pin);
 
 /// Only there so that SerialLogSink compiles. The simulation does not use it: it has no reader.
 class HardwareSerial {

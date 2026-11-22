@@ -16,12 +16,23 @@ class IParachuteOutput {
 		/// @return true if the output is ready, false otherwise. Arming is not possible if it fails.
 		virtual bool begin() = 0;
 
+		/// The flight is confirmed, so a deploy() may come: gets ready, for example by charging a capacitor bank.
+		/// Nothing must reach the parachute yet.
+		///
+		/// @param now_us Current time.
+		virtual void prepare(uint32_t now_us) = 0;
+
 		/// Starts opening the parachute. It must return at once, because the flight goes on meanwhile.
 		///
 		/// Only the first call has an effect.
 		///
 		/// @param now_us Current time.
 		virtual void deploy(uint32_t now_us) = 0;
+
+		/// The flight is over: no deploy() will come. Leaves the output safe, for example by stopping a charge.
+		///
+		/// @param now_us Current time.
+		virtual void finish(uint32_t now_us) = 0;
 
 		/// Carries on with what takes time, such as ending the pulse of a charge. Call it on every loop.
 		///

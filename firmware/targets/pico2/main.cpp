@@ -1,9 +1,10 @@
 #include <Arduino.h>
 
+#include "bank_parachute_output.h"
 #include "board_pins.h"
+#include "capacitor_bank.h"
 #include "gpio_indicator.h"
 #include "gpio_plug_arm_input.h"
-#include "gpio_parachute_output.h"
 #include "pico2_main_controller.h"
 #include "queued_log_sink.h"
 #include "sd_log_sink.h"
@@ -12,7 +13,8 @@
 static constexpr uint32_t kConsoleBaud = 115200;
 // Long enough to start make monitor by hand after the board starts.
 static constexpr uint32_t kConsoleTimeoutMs = 30000;
-static constexpr uint32_t kParachuteLedPulseMs = 1000;
+// The bank reaches GP26 through 18 kΩ over 10 kΩ.
+static constexpr float kBankDivider = 28.0f / 10.0f;
 // About 13 s of log at the full rate, to ride out a slow card. Must be a power of two.
 static constexpr size_t kLogQueueSize = 32768;
 
@@ -45,17 +47,19 @@ static flight::Config makeFlightConfig() {
 // What arms the rocket: pulling a shorted plug out of a jack. For a switch that arms when closed, use
 // GpioArmInput instead.
 static GpioPlugArmInput arm_input(kArmSwitchPin);
-// What opens each parachute. For now, two LEDs on the bench stand in for the charges. Before connecting
-// anything that fires, see "Antes de conectar un paracaídas" in docs/state-machine.md.
-static GpioParachuteOutput drogue(kDrogueLedPin, kParachuteLedPulseMs);
-static GpioParachuteOutput main_parachute(kMainLedPin, kParachuteLedPulseMs);
+// What opens each parachute: the igniters on the Argentum board's capacitor bank, which also light the phase LEDs.
+// The bank only charges once the flight is confirmed. Before connecting a charge, see "Antes de conectar un
+// paracaídas" in docs/state-machine.md. With a LED on a bare pin instead, use GpioParachuteOutput.
+static CapacitorBank bank(kBankChargePin, kBankVoltagePin, kBankDivider, kDrogueGatePin, kMainGatePin);
+static BankParachuteOutput drogue(bank, 0);
+static BankParachuteOutput main_parachute(bank, 1);
 static GpioIndicator indicator(kBuzzerPin, kLedPin);
 static Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator, makeFlightConfig());
 
 void setup() {
-	// Nothing charges the capacitor bank yet, so its switch is held off from the start instead of left floating.
-	pinMode(kBankChargePin, OUTPUT);
+	// The bank's charge switch off from the very start, instead of floating until the controller starts the bank.
 	digitalWrite(kBankChargePin, LOW);
+	pinMode(kBankChargePin, OUTPUT);
 	Serial.begin(kConsoleBaud);
 	controller.begin();
 }

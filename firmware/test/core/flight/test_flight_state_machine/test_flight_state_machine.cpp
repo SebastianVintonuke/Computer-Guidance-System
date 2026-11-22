@@ -67,6 +67,7 @@ class TestFlightStateMachine {
 			RUN_TEST(launchWithoutClimbGoesBackToArmed);
 			RUN_TEST(launchNotConfirmedThenSwitchDisarms);
 			RUN_TEST(inertialHeightAloneConfirms);
+			RUN_TEST(confirmationIsReportedOnce);
 			RUN_TEST(imuOnlyHandMotionIsNotAFlight);
 			RUN_TEST(imuOnlyArmsWithoutBarometer);
 			RUN_TEST(imuOnlyIgnoresBarometer);
@@ -815,6 +816,17 @@ class TestFlightStateMachine {
 			}
 			TEST_ASSERT_TRUE(went_back);
 			TEST_ASSERT_EQUAL_UINT8(State::Armed, fsm.update(t, true, true).state);
+		}
+
+		static void confirmationIsReportedOnce() {
+			FlightStateMachine fsm;
+			uint32_t t = launchUnconfirmed(fsm, 0);
+			TEST_ASSERT_FALSE(fsm.update(t, true, true).flight_confirmed);
+			fsm.onBaro(t + ms(500), atAltitude(20.0f));
+			const Output confirmed = fsm.update(t + ms(500), true, true);
+			TEST_ASSERT_TRUE(confirmed.flight_confirmed);
+			TEST_ASSERT_FALSE(confirmed.transition);
+			for (uint32_t s = 1; s < 30; s++) TEST_ASSERT_FALSE(fsm.update(t + ms(500 + 1000 * s), true, true).flight_confirmed);
 		}
 };
 

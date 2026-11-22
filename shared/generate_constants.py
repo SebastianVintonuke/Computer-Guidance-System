@@ -17,7 +17,7 @@ CPP_OUTPUT = ROOT / "firmware" / "lib" / "core" / "generated_constants.h"
 TS_OUTPUT = ROOT / "tools" / "src" / "generated_constants.ts"
 
 # A reader of these takes them from the log's header, so the tools must not be able to use them.
-FIRMWARE_ONLY_SECTIONS = {"flight", "rates"}
+FIRMWARE_ONLY_SECTIONS = {"flight", "rates", "firing"}
 
 NOTICE = "Generated from shared/constants.jsonc. Do not edit: run python3 shared/generate_constants.py"
 STRING = r'"(?:\\.|[^"\\])*"'

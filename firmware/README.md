@@ -8,11 +8,11 @@ Firmware de vuelo en C++. Es un único proyecto de PlatformIO con un env por pla
 ```
 firmware/
 ├── lib/
-│   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica e inercial
+│   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica e inercial, secuencia de disparo
 │   ├── ports/     # interfaces: IMainController, IImu, IBarometer, ILogSink, IArmInput, IParachuteOutput, IIndicator
 │   ├── cgslog/    # writer del formato de log (../log-format/SPEC.md)
 │   ├── logqueue/  # PURO: cola de bytes entre núcleos y QueuedLogSink, que escribe la SD desde el núcleo 1
-│   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor o plug de armado, zumbador y LED, log por consola — dependen de Arduino
+│   └── drivers/   # adaptadores reales: mpu6050, bmp280, interruptor o plug de armado, banco de capacitores y sus nicrom, zumbador y LED, log por consola — dependen de Arduino
 ├── targets/
 │   ├── pico2/     # main.cpp y Pico2MainController: crea drivers, los conecta al core y corre el loop.
 │   │              # También SdLogSink, que usa SdFat y SPI de arduino-pico

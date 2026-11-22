@@ -7,7 +7,7 @@
 /// IParachuteOutput implementation that gives one timed high pulse on a GPIO pin.
 ///
 /// On the bench the pin drives a LED, to see the order without a charge. A pin cannot fire a charge by
-/// itself: see "Antes de conectar un paracaídas" in docs/state-machine.md.
+/// itself: on the Argentum board, BankParachuteOutput charges the capacitor bank too.
 class GpioParachuteOutput : public IParachuteOutput {
 	public:
 		/// @param pin GPIO pin of the output.
@@ -19,7 +19,14 @@ class GpioParachuteOutput : public IParachuteOutput {
 		/// @return true, because configuring a pin cannot fail.
 		bool begin() override;
 
+		/// Does nothing: a LED needs no preparing.
+		void prepare(uint32_t) override {}
+
 		void deploy(uint32_t now_us) override;
+
+		/// Does nothing: a pulse under way ends on its own.
+		void finish(uint32_t) override {}
+
 		void update(uint32_t now_us) override;
 
 	private:
