@@ -6,6 +6,9 @@
 
 /// IImu implementation for the MPU6050 over I2C.
 ///
+/// Also accepts an MPU6500 (WHO_AM_I 0x70). It has the same registers and scale factors, so its samples
+/// convert and log exactly like an MPU6050's.
+///
 /// The bus must already be started with Wire.begin().
 class Mpu6050Driver : public IImu {
 	public:
@@ -20,7 +23,7 @@ class Mpu6050Driver : public IImu {
 		                       const mpu6050::Config& config = {})
 			: device_(wire, address), config_(config) {}
 
-		/// Checks the WHO_AM_I register, resets the sensor and applies the config.
+		/// Checks the WHO_AM_I register (MPU6050 or MPU6500), resets the sensor and applies the config.
 		///
 		/// Blocks for about 100 ms while the sensor resets. Must succeed before calling read().
 		///

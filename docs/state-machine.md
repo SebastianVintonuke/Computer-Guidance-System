@@ -48,7 +48,7 @@ Cada transición queda registrada en el stream `state` con un `reason` (enum `re
 
 Notas:
 
-- **Autodiagnóstico:** el `WHO_AM_I` del MPU6050 es `0x68`, el `chip_id` del BMP280 es `0x58` y el archivo
+- **Autodiagnóstico:** el `WHO_AM_I` del IMU es `0x68` (MPU6050) o `0x70` (MPU6500), el `chip_id` del BMP280 es `0x58` y el archivo
   de log está abierto. Si falla, se queda en POWERED_ON y lo indica con el buzzer.
 - **Calibración en rampa:** al cerrar el interruptor, el cohete tiene que estar quieto durante `calib_ms`. En
   ese tiempo se promedian el bias del giróscopo y la presión de referencia `p0`, y el resultado se escribe en
