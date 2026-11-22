@@ -64,6 +64,17 @@ class TestFlightStateMachine {
 			RUN_TEST(reportsAltitudeInCentimeters);
 			RUN_TEST(ratesDependOnState);
 			RUN_TEST(namesMatchLogEnums);
+			RUN_TEST(launchWithoutClimbGoesBackToArmed);
+			RUN_TEST(launchNotConfirmedThenSwitchDisarms);
+			RUN_TEST(inertialHeightAloneConfirms);
+			RUN_TEST(imuOnlyHandMotionIsNotAFlight);
+			RUN_TEST(imuOnlyArmsWithoutBarometer);
+			RUN_TEST(imuOnlyIgnoresBarometer);
+			RUN_TEST(imuOnlyApogeeWhenVelocityTurns);
+			RUN_TEST(imuOnlyKnockOnPadDoesNotCount);
+			RUN_TEST(imuOnlyMainAfterItsDelay);
+			RUN_TEST(imuOnlyLandsWhenStill);
+			RUN_TEST(imuOnlyNoLandingWhileTurning);
 		}
 
 	private:
@@ -108,7 +119,8 @@ class TestFlightStateMachine {
 			return t;
 		}
 
-		static uint32_t launch(FlightStateMachine& fsm, uint32_t t) {
+		/// Runs until a launch is detected, without the rocket climbing, and returns the current time.
+		static uint32_t launchUnconfirmed(FlightStateMachine& fsm, uint32_t t) {
 			t = arm(fsm, t);
 			t += ms(10);
 			fsm.onImu(t, accelG(5.0f));
@@ -117,6 +129,27 @@ class TestFlightStateMachine {
 			const Output out = fsm.update(t, true, true);
 			TEST_ASSERT_EQUAL_UINT8(State::InFlight, out.state);
 			return t;
+		}
+
+		/// Runs until a launch is detected and the barometer confirms the flight, and returns the current time.
+		static uint32_t launch(FlightStateMachine& fsm, uint32_t t) {
+			t = launchUnconfirmed(fsm, t);
+			fsm.onBaro(t, atAltitude(20.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t, true, true).state);
+			return t;
+		}
+
+		/// With the IMU alone, runs a real climb: 1 s at 5 g measured, about 20 m. Returns the time of the launch.
+		static uint32_t launchImuOnly(FlightStateMachine& fsm) {
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+			uint32_t launch_us = 0;
+			for (int i = 0; i < 100; i++) {
+				const Output out = imuStep(fsm, t += ms(10), accelG(5.0f));
+				if (out.transition && out.to == State::InFlight) launch_us = t;
+			}
+			TEST_ASSERT_NOT_EQUAL_UINT32(0, launch_us);
+			return launch_us;
 		}
 
 		static uint32_t reachStabilization(FlightStateMachine& fsm, uint32_t t) {
@@ -611,6 +644,9 @@ class TestFlightStateMachine {
 			TEST_ASSERT_EQUAL_STRING("WAITING", flight::stateName(State::Waiting));
 			TEST_ASSERT_EQUAL_STRING("BOOT", flight::reasonName(Reason::Boot));
 			TEST_ASSERT_EQUAL_STRING("LANDED_TIMEOUT", flight::reasonName(Reason::LandedTimeout));
+			TEST_ASSERT_EQUAL_STRING("APOGEE_IMU", flight::reasonName(Reason::ApogeeImu));
+			TEST_ASSERT_EQUAL_STRING("MAIN_DELAY", flight::reasonName(Reason::MainDelay));
+			TEST_ASSERT_EQUAL_STRING("LAUNCH_NOT_CONFIRMED", flight::reasonName(Reason::LaunchNotConfirmed));
 			TEST_ASSERT_EQUAL_STRING("MAIN_ALTITUDE", flight::reasonName(Reason::MainAltitude));
 			TEST_ASSERT_EQUAL_STRING("MAIN_TIMEOUT", flight::reasonName(Reason::MainTimeout));
 			TEST_ASSERT_EQUAL_UINT8(5, State::Descent);
@@ -621,6 +657,164 @@ class TestFlightStateMachine {
 			// A value after the last one would be missing from the log's enums.
 			TEST_ASSERT_EQUAL_STRING("", flight::stateName(static_cast<State>(flight::kStateCount)));
 			TEST_ASSERT_EQUAL_STRING("", flight::reasonName(static_cast<Reason>(flight::kReasonCount)));
+		}
+
+		static flight::Config imuOnly() {
+			flight::Config config;
+			config.use_baro = false;
+			return config;
+		}
+
+		/// Feeds an IMU sample and runs the state machine.
+		static Output imuStep(FlightStateMachine& fsm, uint32_t t, const ImuSample& sample) {
+			fsm.onImu(t, sample);
+			return fsm.update(t, true, true);
+		}
+
+		/// With the IMU alone, runs from launch to the moment the main opens and returns the current time.
+		static uint32_t reachDescentImuOnly(FlightStateMachine& fsm) {
+			uint32_t t = launchImuOnly(fsm) + ms(25000);
+			fsm.update(t, true, true);
+			t += ms(1000);
+			fsm.update(t, true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t, true, true).state);
+			return t;
+		}
+
+		static void imuOnlyArmsWithoutBarometer() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = startCalibration(fsm, 0);
+			fsm.onImu(t + ms(1), accelG(1.0f));
+			const Output out = fsm.update(t + ms(2000), true, true);
+			assertTransition(out, State::PoweredOn, State::Armed, Reason::ArmSwitchOn);
+		}
+
+		static void imuOnlyIgnoresBarometer() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = arm(fsm, 0) + ms(100);
+			fsm.onBaro(t, atAltitude(100.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::Armed, fsm.update(t, true, true).state);
+		}
+
+		static void imuOnlyApogeeWhenVelocityTurns() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+
+			// 1 s at 5 g measured is 4 g upwards, 39.2 m/s at burnout. In free fall after that, the top comes 4 s
+			// later, 5 s after the start.
+			const uint32_t start = t;
+			uint32_t apogee_us = 0;
+			for (int i = 1; i <= 800 && apogee_us == 0; i++) {
+				t = start + ms(10 * i);
+				const Output out = imuStep(fsm, t, accelG(i <= 100 ? 5.0f : 0.0f));
+				if (out.transition && out.to == State::Apogee) {
+					assertTransition(out, State::InFlight, State::Apogee, Reason::ApogeeImu);
+					TEST_ASSERT_TRUE(out.deploy_drogue);
+					apogee_us = t;
+				}
+			}
+			TEST_ASSERT_UINT32_WITHIN(ms(100), start + ms(5050), apogee_us);
+		}
+
+		static void imuOnlyKnockOnPadDoesNotCount() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+			// 50 ms at 6 g: too short for a launch. Without starting over, it would leave about 2.5 m/s upwards.
+			for (int i = 0; i < 5; i++) imuStep(fsm, t += ms(10), accelG(6.0f));
+			for (int i = 0; i < 50; i++) TEST_ASSERT_EQUAL_UINT8(State::Armed, imuStep(fsm, t += ms(10), accelG(1.0f)).state);
+
+			const uint32_t start = t;
+			uint32_t apogee_us = 0;
+			for (int i = 1; i <= 800 && apogee_us == 0; i++) {
+				t = start + ms(10 * i);
+				const Output out = imuStep(fsm, t, accelG(i <= 100 ? 5.0f : 0.0f));
+				if (out.transition && out.to == State::Apogee) apogee_us = t;
+			}
+			TEST_ASSERT_UINT32_WITHIN(ms(100), start + ms(5050), apogee_us);
+		}
+
+		static void imuOnlyMainAfterItsDelay() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = launchImuOnly(fsm) + ms(25000);
+			assertTransition(fsm.update(t, true, true), State::InFlight, State::Apogee, Reason::ApogeeTimeout);
+			const uint32_t apogee_us = t;
+			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(apogee_us + ms(999), true, true).state);
+			const Output out = fsm.update(apogee_us + ms(1000), true, true);
+			assertTransition(out, State::Stabilization, State::Descent, Reason::MainDelay);
+			TEST_ASSERT_TRUE(out.deploy_main);
+		}
+
+		static void imuOnlyLandsWhenStill() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = reachDescentImuOnly(fsm);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(100), accelG(1.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t, true, true).state);
+			const Output out = imuStep(fsm, t += ms(100), accelG(1.0f));
+			assertTransition(out, State::Descent, State::Waiting, Reason::Landed);
+		}
+
+		static void imuOnlyNoLandingWhileTurning() {
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = reachDescentImuOnly(fsm);
+			// About 6 °/s on each axis, swinging under the parachute.
+			for (int i = 0; i < 100; i++)
+				TEST_ASSERT_EQUAL_UINT8(State::Descent, imuStep(fsm, t += ms(100), accelG(1.0f, 0.1f)).state);
+		}
+
+		static void launchWithoutClimbGoesBackToArmed() {
+			FlightStateMachine fsm;
+			// A knock on the pad: launch_g for launch_ms, but the rocket stays on the ground.
+			uint32_t t = launchUnconfirmed(fsm, 0);
+			fsm.onBaro(t + ms(1000), atAltitude(1.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(2999), true, true).state);
+			const Output out = fsm.update(t + ms(3000), true, true);
+			assertTransition(out, State::InFlight, State::Armed, Reason::LaunchNotConfirmed);
+			TEST_ASSERT_FALSE(out.deploy_drogue);
+			TEST_ASSERT_FALSE(out.deploy_main);
+			// Nothing deploys later either, not even at the apogee timeout.
+			for (uint32_t s = 4; s <= 60; s++) {
+				const Output later = fsm.update(t + ms(1000 * s), true, true);
+				TEST_ASSERT_FALSE(later.deploy_drogue);
+				TEST_ASSERT_EQUAL_UINT8(State::Armed, later.state);
+			}
+		}
+
+		static void launchNotConfirmedThenSwitchDisarms() {
+			FlightStateMachine fsm;
+			uint32_t t = launchUnconfirmed(fsm, 0);
+			fsm.update(t + ms(3000), true, true);
+			fsm.update(t + ms(3100), false, true);
+			assertTransition(fsm.update(t + ms(3300), false, true), State::Armed, State::PoweredOn, Reason::ArmSwitchOff);
+		}
+
+		static void inertialHeightAloneConfirms() {
+			// With a barometer that stopped answering, the IMU's height is enough.
+			FlightStateMachine fsm;
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 100; i++) fsm.onImu(t += ms(10), accelG(5.0f)), fsm.update(t, true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t, true, true).state);
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(5000), true, true).state);
+		}
+
+		static void imuOnlyHandMotionIsNotAFlight() {
+			// Like the hand test on the board: a pull of 6 g for 0.15 s, 7.4 m/s upwards, and then the hand brakes it to a
+			// stop in 0.75 s. It climbs about 3.3 m.
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+			for (int i = 0; i < 15; i++) imuStep(fsm, t += ms(10), accelG(6.0f));
+			for (int i = 0; i < 75; i++) imuStep(fsm, t += ms(10), accelG(0.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t, true, true).state);
+			bool went_back = false;
+			for (int i = 0; i < 500; i++) {
+				const Output out = imuStep(fsm, t += ms(10), accelG(1.0f));
+				TEST_ASSERT_FALSE(out.deploy_drogue);
+				if (out.transition && out.reason == Reason::LaunchNotConfirmed) went_back = true;
+			}
+			TEST_ASSERT_TRUE(went_back);
+			TEST_ASSERT_EQUAL_UINT8(State::Armed, fsm.update(t, true, true).state);
 		}
 };
 

@@ -57,6 +57,11 @@ void integerMember(JsonWriter& json, const char* name, int32_t value) {
 	json.integer(value);
 }
 
+void booleanMember(JsonWriter& json, const char* name, bool value) {
+	json.key(name);
+	json.boolean(value);
+}
+
 void numberMember(JsonWriter& json, const char* name, float value) {
 	json.key(name);
 	json.number(value);
@@ -173,10 +178,12 @@ void writeEnums(JsonWriter& json) {
 void writeFlightConfig(JsonWriter& json, const flight::Config& config) {
 	json.key("flight_config");
 	json.beginObject();
+	booleanMember(json, "use_baro", config.use_baro);
 	numberMember(json, "launch_g", config.launch_g);
 	integerMember(json, "launch_ms", static_cast<int32_t>(config.launch_ms));
 	numberMember(json, "launch_alt_m", config.launch_alt_m);
 	integerMember(json, "apogee_lockout_ms", static_cast<int32_t>(config.apogee_lockout_ms));
+	numberMember(json, "confirm_alt_m", config.confirm_alt_m);
 	numberMember(json, "apogee_drop_m", config.apogee_drop_m);
 	integerMember(json, "apogee_samples", static_cast<int32_t>(config.apogee_samples));
 	integerMember(json, "apogee_timeout_ms", static_cast<int32_t>(config.apogee_timeout_ms));
@@ -187,10 +194,12 @@ void writeFlightConfig(JsonWriter& json, const flight::Config& config) {
 	numberMember(json, "landed_alt_m", config.landed_alt_m);
 	integerMember(json, "landed_window_ms", static_cast<int32_t>(config.landed_window_ms));
 	numberMember(json, "landed_accel_tolerance_g", config.landed_accel_tolerance_g);
+	numberMember(json, "landed_gyro_dps", config.landed_gyro_dps);
 	integerMember(json, "landed_timeout_ms", static_cast<int32_t>(config.landed_timeout_ms));
 	integerMember(json, "arm_debounce_ms", static_cast<int32_t>(config.arm_debounce_ms));
 	integerMember(json, "calib_ms", static_cast<int32_t>(config.calib_ms));
 	numberMember(json, "calib_gyro_spread_dps", config.calib_gyro_spread_dps);
+	integerMember(json, "pad_level_ms", static_cast<int32_t>(config.pad_level_ms));
 	json.endObject();
 }
 
@@ -221,7 +230,7 @@ void writeHeaderJson(JsonWriter& json, const LogSetup& setup, uint32_t session) 
 	json.key("streams");
 	json.beginArray();
 	writeImuStream(json, setup);
-	writeBaroStream(json, setup);
+	if (setup.has_baro) writeBaroStream(json, setup);
 	writeStateStream(json);
 	writeStatusStream(json);
 	writeCalibStream(json);

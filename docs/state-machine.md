@@ -38,11 +38,14 @@ Cada transición queda registrada en el stream `state` con un `reason` (enum `re
 | ARMED → POWERED_ON | interruptor abierto durante `arm_debounce_ms` | `ARM_SWITCH_OFF` |
 | ARMED → IN_FLIGHT | \|a\| > `launch_g` sostenido durante `launch_ms` | `LAUNCH_ACCEL` |
 | ARMED → IN_FLIGHT | respaldo: altura > `launch_alt_m` | `LAUNCH_BARO` |
-| IN_FLIGHT → APOGEE | pasaron `apogee_lockout_ms` desde el despegue **y** la altura está `apogee_drop_m` por debajo del máximo durante `apogee_samples` muestras seguidas | `APOGEE_BARO` |
+| IN_FLIGHT → ARMED | pasaron `apogee_lockout_ms` desde el despegue sin [confirmar el vuelo](#confirmación-del-vuelo) | `LAUNCH_NOT_CONFIRMED` |
+| IN_FLIGHT → APOGEE | vuelo confirmado **y** pasaron `apogee_lockout_ms` desde el despegue **y** la altura está `apogee_drop_m` por debajo del máximo durante `apogee_samples` muestras seguidas | `APOGEE_BARO` |
 | IN_FLIGHT → APOGEE | respaldo: pasaron `apogee_timeout_ms` desde el despegue | `APOGEE_TIMEOUT` |
 | APOGEE → STABILIZATION | se dio la orden de abrir el *drogue* | `APOGEE_ACTION_DONE` |
 | STABILIZATION → DESCENT | pasaron `main_delay_ms` desde el apogeo **y** la altura está por debajo de `main_alt_m` durante `main_samples` muestras seguidas | `MAIN_ALTITUDE` |
 | STABILIZATION → DESCENT | respaldo: pasaron `main_timeout_ms` desde el apogeo | `MAIN_TIMEOUT` |
+| IN_FLIGHT → APOGEE | solo [sin barómetro](#sin-barómetro): pasaron `apogee_lockout_ms` **y** la velocidad vertical inercial no es positiva durante `apogee_samples` muestras de la IMU seguidas | `APOGEE_IMU` |
+| STABILIZATION → DESCENT | solo sin barómetro: pasaron `main_delay_ms` desde el apogeo | `MAIN_DELAY` |
 | DESCENT → WAITING | la altura varía menos de `landed_alt_m` durante `landed_window_ms` **y** \|a\| ≈ 1 g | `LANDED` |
 | DESCENT → WAITING | respaldo: pasaron `landed_timeout_ms` desde el apogeo | `LANDED_TIMEOUT` |
 
@@ -55,6 +58,7 @@ Notas:
   el stream `calib`. Si se mueve, la calibración vuelve a empezar sola (ver [Armado](#armado)). Se hace en la rampa (no al encender) para que `p0` corresponda al punto de lanzamiento.
   Ver [Armado](#armado).
 - **Una vez en vuelo, el interruptor se ignora.** No se puede desarmar en el aire.
+- **Ningún disparo sin [confirmar el vuelo](#confirmación-del-vuelo).**
 - **El bloqueo después del despegue** (`apogee_lockout_ms`) evita falsos apogeos por transitorios de presión
   durante la propulsión. La altura máxima se empieza a medir al terminar el bloqueo, para que un transitorio
   tampoco pueda fijarla.
@@ -78,10 +82,13 @@ ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log gua
 |---|---|
 | `arm_debounce_ms` | antirrebote del interruptor |
 | `calib_ms` | tiempo quieto para calibrar en la rampa |
+| `use_baro` | `false` en la versión [sin barómetro](#sin-barómetro) |
+| `pad_level_ms` | sin barómetro: constante de tiempo del filtro que toma la dirección de la gravedad en la rampa |
 | `calib_gyro_spread_dps` | diferencia máxima, en °/s, entre la lectura más alta y la más baja de cada eje del giróscopo durante la calibración |
 | `launch_g` | umbral de aceleración para detectar el despegue |
 | `launch_ms` | tiempo que se tiene que sostener |
 | `launch_alt_m` | respaldo barométrico del despegue |
+| `confirm_alt_m` | altura que el cohete tiene que alcanzar antes de que pase `apogee_lockout_ms` para confirmar el vuelo |
 | `apogee_lockout_ms` | sin detección de apogeo después del despegue |
 | `apogee_drop_m` | caída respecto de la altura máxima |
 | `apogee_samples` | muestras seguidas que confirman la caída |
@@ -93,6 +100,7 @@ ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log gua
 | `landed_alt_m` | variación máxima de altura para considerar que aterrizó |
 | `landed_window_ms` | ventana de estabilidad |
 | `landed_accel_tolerance_g` | desvío máximo de \|a\| respecto de 1 g para considerar que aterrizó |
+| `landed_gyro_dps` | sin barómetro: rotación máxima, en °/s, para considerar que aterrizó |
 | `landed_timeout_ms` | aterrizaje forzado por tiempo |
 
 ## Tasa de log por estado
@@ -159,14 +167,57 @@ El zumbador y el LED de la placa siguen el mismo ritmo, que depende del estado. 
 | IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | Silencio | Nadie lo oye en el aire, y así ahorra batería para la baliza. |
 | WAITING | 0,5 s de sonido cada 2 s | Baliza para encontrar el cohete. |
 
+## Confirmación del vuelo
+
+Un despegue (más de `launch_g` durante `launch_ms`) no alcanza para disparar: también lo cumple un golpe, una caída o alguien que levanta
+el cohete de un tirón. Antes de que termine `apogee_lockout_ms`, el cohete tiene que haber subido `confirm_alt_m`. Si no, vuelve a ARMED
+con `LAUNCH_NOT_CONFIRMED`, sin disparar nada, y el interruptor de armado vuelve a contar.
+
+- **Alcanza con cualquiera de las dos alturas:** la barométrica o la [inercial](#sin-barómetro). Así, un sensor que falla no puede
+  frenar un vuelo real. La inercial se calcula en las dos versiones.
+- **Está pensada para no molestar a un vuelo real.** En la simulación, el cohete pasa los 10 m a los 0,58 s del despegue y a los 3 s va
+  por los 200 m. En cambio, en una prueba en la placa, un tirón de 7 g con la mano subió unos 2 m.
+- **El apogeo por tiempo** (`apogee_timeout_ms`) también necesita el vuelo confirmado.
+
+## Sin barómetro
+
+El env `pico2-sd-imu` vuela solo con la IMU: el barómetro no se inicia, no se lee y no se loguea, y el autodiagnóstico no lo pide.
+Es para un vuelo de prueba cuyo objetivo es medir el apogeo, sin depender de a qué altura llegue el cohete. `main.cpp` lo elige
+con `use_baro` en `false`, y la versión con barómetro sigue igual.
+
+| Qué | Con barómetro | Sin barómetro |
+|---|---|---|
+| Calibración | bias del giróscopo y `p0` | solo el bias del giróscopo |
+| Despegue | aceleración, o altura como respaldo | solo aceleración |
+| Apogeo | la altura baja `apogee_drop_m` | la velocidad vertical inercial deja de ser positiva (`APOGEE_IMU`) |
+| Principal | la altura baja de `main_alt_m` | `main_delay_ms` después del apogeo (`MAIN_DELAY`) |
+| Aterrizaje | altura estable y \|a\| ≈ 1 g | \|a\| ≈ 1 g y rotación por debajo de `landed_gyro_dps` durante `landed_window_ms` |
+| `alt_cm` del stream `status` | altura barométrica | altura inercial hasta el apogeo, y después queda fija en ese valor |
+
+Los respaldos por tiempo (`apogee_timeout_ms` y `landed_timeout_ms`) son los mismos.
+
+**Velocidad inercial** (`core/flight/inertial`):
+
+1. **En la rampa:** mientras \|a\| no pasa `launch_g`, toma la dirección de la gravedad con un filtro pasa-bajos y deja la velocidad
+   y la altura en 0.
+2. **Desde la primera muestra que pasa `launch_g`:** gira la actitud con el giróscopo, ya sin bias, lleva la aceleración a la
+   vertical, le resta la gravedad medida en la rampa e integra. Si un golpe no llega a ser despegue, la velocidad vuelve a 0.
+3. **Resultado:**
+   - **Funciona montada de cualquier lado,** porque la vertical sale de la gravedad medida, no del montaje.
+   - **El error crece con el tiempo,** así que sirve para los segundos entre el despegue y el apogeo, no para el descenso.
+   - **En la simulación** detectó el apogeo entre 0,5 s antes y 0,15 s después del real, con 5 semillas. La altura estimada quedó entre
+     −6 % y +1 % de la real. Para comparar, con barómetro lo detecta unos 0,8 s tarde.
+
+**Qué no hace:** el principal abre `main_delay_ms` después del *drogue*, sin importar la altura. Abrirlo tan arriba hace que el cohete
+derive más con el viento.
+
 ## Antes de conectar un paracaídas
 
 La placa todavía no abre nada: `main.cpp` usa `GpioParachuteOutput` con dos LED en lugar de las cargas de pólvora. Antes de conectar una carga, falta:
 
-- **Exigir evidencia de vuelo.** Hoy, más de `launch_g` durante `launch_ms` en la rampa, como un golpe, ya cuenta como
-  despegue. En vuelo el interruptor se ignora, y `apogee_timeout_ms` pasa a APOGEE sin comprobar que el cohete haya subido, así
-  que **un golpe con el cohete armado terminaría en un disparo en la rampa**. Hay que comprobar el vuelo antes de cualquier
-  disparo y poder volver a ARMED si el despegue no se confirma.
+- ~~**Exigir evidencia de vuelo.**~~ Hecho: ver [Confirmación del vuelo](#confirmación-del-vuelo).
+- **Disparar con el banco:** cargarlo con GP22 recién al confirmar el vuelo, cortar la carga antes de cada pulso, comprobar su
+  tensión y loguearla. Hoy `GpioParachuteOutput` solo pone la compuerta en alto.
 - **Reforzar la detección del apogeo.** Un pico de presión breve después de `apogee_lockout_ms` puede disparar un apogeo falso con
   el cohete todavía subiendo. En simulación ayudaron un veto con la velocidad integrada de la IMU y más muestras de confirmación.
 - **Ajustar los tiempos y las alturas** con el vuelo esperado del cohete real. Los valores de arriba son provisorios.

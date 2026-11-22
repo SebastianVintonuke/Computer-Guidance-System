@@ -34,14 +34,16 @@ bool isDue(uint32_t now_us, uint32_t last_us, uint32_t period_us) {
 }  // namespace
 
 Pico2MainController::Pico2MainController(ILogSink& log_sink, IArmInput& arm_input, IParachuteOutput& drogue,
-                                         IParachuteOutput& main_parachute, IIndicator& indicator)
+                                         IParachuteOutput& main_parachute, IIndicator& indicator,
+                                         const flight::Config& flight_config)
 	: imu_(Wire),
 	  baro_(Wire),
 	  arm_input_(arm_input),
 	  drogue_(drogue),
 	  main_parachute_(main_parachute),
 	  indicator_(indicator),
-	  log_(log_sink) {}
+	  log_(log_sink),
+	  flight_(flight_config) {}
 
 void Pico2MainController::begin() {
 	// First of all, so that the outputs are inactive for as little time as possible without an owner.
@@ -58,7 +60,8 @@ void Pico2MainController::begin() {
 	Wire.begin();
 	Wire.setClock(kI2cClockHz);
 	imu_started_ = imu_.begin();
-	baro_started_ = baro_.begin();
+	const bool use_baro = flight_.config().use_baro;
+	baro_started_ = use_baro && baro_.begin();
 	arm_input_.begin();
 
 	cgslog::LogSetup setup = {};
@@ -69,6 +72,7 @@ void Pico2MainController::begin() {
 	setup.imu_address = imu_.address();
 	setup.imu_config = imu_.config();
 	setup.imu_mount = kImuMount;
+	setup.has_baro = use_baro;
 	setup.baro_address = baro_.address();
 	setup.baro_config = baro_.config();
 	setup.baro_calibration = baro_.calibration();
@@ -84,13 +88,14 @@ void Pico2MainController::update() {
 		last_imu_us_ = now_us;
 		readImu(now_us);
 	}
-	if (isDue(now_us, last_baro_us_, rates.baro_period_us)) {
+	const bool use_baro = flight_.config().use_baro;
+	if (use_baro && isDue(now_us, last_baro_us_, rates.baro_period_us)) {
 		last_baro_us_ = now_us;
 		readBaro(now_us);
 	}
 
 	const bool arm_closed = arm_input_.closed();
-	const bool self_test_ok = imu_started_ && baro_started_ && log_started_ && parachutes_started_;
+	const bool self_test_ok = imu_started_ && (baro_started_ || !use_baro) && log_started_ && parachutes_started_;
 	const flight::Output out = flight_.update(now_us, arm_closed, self_test_ok);
 	state_ = out.state;
 	applyDecisions(now_us, out);

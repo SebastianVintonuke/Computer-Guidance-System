@@ -27,6 +27,21 @@ static QueuedLogSink log_sink(card, log_queue);
 #else
 static SerialLogSink log_sink(Serial, kConsoleTimeoutMs);
 #endif
+// Whether the flight decisions use the barometer. The pico2-sd-imu env flies with the IMU alone: see "Sin barometro" in
+// docs/state-machine.md.
+#ifdef CGS_IMU_ONLY
+static constexpr bool kUseBaro = false;
+#else
+static constexpr bool kUseBaro = true;
+#endif
+
+/// @return The state machine's default settings, with or without the barometer.
+static flight::Config makeFlightConfig() {
+	flight::Config config;
+	config.use_baro = kUseBaro;
+	return config;
+}
+
 // What arms the rocket: pulling a shorted plug out of a jack. For a switch that arms when closed, use
 // GpioArmInput instead.
 static GpioPlugArmInput arm_input(kArmSwitchPin);
@@ -35,7 +50,7 @@ static GpioPlugArmInput arm_input(kArmSwitchPin);
 static GpioParachuteOutput drogue(kDrogueLedPin, kParachuteLedPulseMs);
 static GpioParachuteOutput main_parachute(kMainLedPin, kParachuteLedPulseMs);
 static GpioIndicator indicator(kBuzzerPin, kLedPin);
-static Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator);
+static Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator, makeFlightConfig());
 
 void setup() {
 	// Nothing charges the capacitor bank yet, so its switch is held off from the start instead of left floating.

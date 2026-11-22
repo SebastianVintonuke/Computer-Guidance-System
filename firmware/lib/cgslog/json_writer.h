@@ -41,6 +41,11 @@ class JsonWriter {
 		/// @param value Value to write.
 		void integer(int32_t value);
 
+		/// Writes true or false.
+		///
+		/// @param value Value to write.
+		void boolean(bool value);
+
 		/// Writes a number with up to 6 significant digits.
 		///
 		/// @param value Value to write. If it is not finite, null is written.

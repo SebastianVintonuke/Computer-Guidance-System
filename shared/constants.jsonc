@@ -42,10 +42,14 @@
 		"arm_debounce_ms": { "type": "uint32_t", "value": 200 },
 		"calib_ms": { "type": "uint32_t", "value": 2000 },
 		"calib_gyro_spread_dps": { "type": "float", "value": 1.0 },
+		// Without a barometer: time constant of the filter that takes gravity's direction on the pad.
+		"pad_level_ms": { "type": "uint32_t", "value": 500 },
 		"launch_g": { "type": "float", "value": 3.0 },
 		"launch_ms": { "type": "uint32_t", "value": 100 },
 		"launch_alt_m": { "type": "float", "value": 20.0 },
 		"apogee_lockout_ms": { "type": "uint32_t", "value": 3000 },
+		// Height the rocket must reach before apogee_lockout_ms ends, or the launch was not a flight.
+		"confirm_alt_m": { "type": "float", "value": 10.0 },
 		"apogee_drop_m": { "type": "float", "value": 2.0 },
 		"apogee_samples": { "type": "uint32_t", "value": 5 },
 		"apogee_timeout_ms": { "type": "uint32_t", "value": 25000 },
@@ -56,6 +60,7 @@
 		"landed_alt_m": { "type": "float", "value": 2.0 },
 		"landed_window_ms": { "type": "uint32_t", "value": 5000 },
 		"landed_accel_tolerance_g": { "type": "float", "value": 0.2 },
+		"landed_gyro_dps": { "type": "float", "value": 5.0 },
 		"landed_timeout_ms": { "type": "uint32_t", "value": 600000 },
 	},
 

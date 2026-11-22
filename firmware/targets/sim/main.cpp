@@ -34,6 +34,13 @@ static constexpr unsigned long kDefaultSeed = 1;
 // As on the board, so that the same overflow would show here. Must be a power of two.
 static constexpr size_t kLogQueueSize = 32768;
 
+// The sim-imu env flies with the IMU alone, as the pico2-sd-imu env does on the board.
+#ifdef CGS_IMU_ONLY
+static constexpr bool kUseBaro = false;
+#else
+static constexpr bool kUseBaro = true;
+#endif
+
 int main(int argc, char** argv) {
 	char* seed_end = nullptr;
 	const unsigned long seed = argc > 1 ? strtoul(argv[1], &seed_end, 10) : kDefaultSeed;
@@ -58,7 +65,9 @@ int main(int argc, char** argv) {
 	SimParachuteOutput main_parachute(rocket, &FlightModel::deployMain);
 	GpioIndicator indicator(kBuzzerPin, kLedPin);
 	GpioPlugArmInput arm_input(kArmSwitchPin);
-	Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator);
+	flight::Config flight_config;
+	flight_config.use_baro = kUseBaro;
+	Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator, flight_config);
 	controller.begin();
 
 	// The boot beep makes these counts more than 0 once they are taken.

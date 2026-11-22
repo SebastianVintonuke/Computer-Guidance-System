@@ -8,7 +8,7 @@ Firmware de vuelo en C++. Es un único proyecto de PlatformIO con un env por pla
 ```
 firmware/
 ├── lib/
-│   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica
+│   ├── core/      # PURO: modelos de sensor (crudo → SI), máquina de estados, altura barométrica e inercial
 │   ├── ports/     # interfaces: IMainController, IImu, IBarometer, ILogSink, IArmInput, IParachuteOutput, IIndicator
 │   ├── cgslog/    # writer del formato de log (../log-format/SPEC.md)
 │   ├── logqueue/  # PURO: cola de bytes entre núcleos y QueuedLogSink, que escribe la SD desde el núcleo 1
@@ -29,8 +29,10 @@ personalizadas.
 |---|---|---|
 | `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350), con el log por consola; env por defecto |
 | `pico2-sd` | igual que `pico2` | la misma placa, con el log en la microSD: `make flash BOARD=pico2-sd` |
+| `pico2-sd-imu` | igual que `pico2` | como `pico2-sd`, pero vuela solo con la IMU, sin barómetro ([sin barómetro](../docs/state-machine.md#sin-barómetro)): `make flash BOARD=pico2-sd-imu` |
 | `native` | `native` | tests del código puro en la PC, sin hardware: `make test` |
 | `sim` | `native` | vuelo simulado en la PC, con el controlador y los drivers reales: `make sim` |
+| `sim-imu` | `native` | el mismo vuelo simulado, solo con la IMU: `pio run -d firmware -e sim-imu` y después `firmware/.pio/build/sim-imu/program \| cgs decode -` |
 
 Los comandos se corren desde la raíz del repo. Por qué esta herramienta: [ADR 0004](../docs/adr/0004-compilar-y-cargar-con-platformio-cli-y-make.md).
 

@@ -91,11 +91,11 @@ Los lectores **ignoran las claves desconocidas**. Esto permite agregar informaci
     "state": ["POWERED_ON", "ARMED", "IN_FLIGHT", "APOGEE", "STABILIZATION", "DESCENT", "WAITING"],
     "reason": ["BOOT", "ARM_SWITCH_ON", "ARM_SWITCH_OFF", "LAUNCH_ACCEL", "LAUNCH_BARO",
                "APOGEE_BARO", "APOGEE_TIMEOUT", "APOGEE_ACTION_DONE", "LANDED", "LANDED_TIMEOUT",
-               "MAIN_ALTITUDE", "MAIN_TIMEOUT"]
+               "MAIN_ALTITUDE", "MAIN_TIMEOUT", "APOGEE_IMU", "MAIN_DELAY", "LAUNCH_NOT_CONFIRMED"]
   },
   "flight_config": {
-    "launch_g": 3.0, "launch_ms": 100, "launch_alt_m": 20,
-    "apogee_lockout_ms": 3000, "apogee_drop_m": 2.0, "apogee_samples": 5, "apogee_timeout_ms": 25000,
+    "use_baro": true, "launch_g": 3.0, "launch_ms": 100, "launch_alt_m": 20,
+    "apogee_lockout_ms": 3000, "confirm_alt_m": 10.0, "apogee_drop_m": 2.0, "apogee_samples": 5, "apogee_timeout_ms": 25000,
     "main_alt_m": 150, "main_delay_ms": 1000, "main_samples": 5, "main_timeout_ms": 30000,
     "landed_alt_m": 2.0, "landed_window_ms": 5000, "landed_accel_tolerance_g": 0.2, "landed_timeout_ms": 600000,
     "arm_debounce_ms": 200, "calib_ms": 2000, "calib_gyro_spread_dps": 1.0

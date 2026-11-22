@@ -1,5 +1,6 @@
 #pragma once
 
+#include "flight/inertial.h"
 #include "generated_constants.h"
 #include "sensors/types.h"
 
@@ -32,22 +33,29 @@ enum class Reason : uint8_t {
 	Landed = 8,
 	LandedTimeout = 9,
 	MainAltitude = 10,
-	MainTimeout = 11
+	MainTimeout = 11,
+	ApogeeImu = 12,
+	MainDelay = 13,
+	LaunchNotConfirmed = 14
 };
 
 /// How many values each enum has. They must follow the last value: a test checks it.
 constexpr int kStateCount = static_cast<int>(State::Waiting) + 1;
-constexpr int kReasonCount = static_cast<int>(Reason::MainTimeout) + 1;
+constexpr int kReasonCount = static_cast<int>(Reason::LaunchNotConfirmed) + 1;
 
 /// Thresholds and times. Field names are the ones in the log's "flight_config".
 struct Config {
+		/// false to fly with the IMU alone: see "Sin barometro" in docs/state-machine.md.
+		bool use_baro = true;
 		uint32_t arm_debounce_ms = constants::flight::kArmDebounceMs;
 		uint32_t calib_ms = constants::flight::kCalibMs;
 		float calib_gyro_spread_dps = constants::flight::kCalibGyroSpreadDps;
+		uint32_t pad_level_ms = constants::flight::kPadLevelMs;
 		float launch_g = constants::flight::kLaunchG;
 		uint32_t launch_ms = constants::flight::kLaunchMs;
 		float launch_alt_m = constants::flight::kLaunchAltM;
 		uint32_t apogee_lockout_ms = constants::flight::kApogeeLockoutMs;
+		float confirm_alt_m = constants::flight::kConfirmAltM;
 		float apogee_drop_m = constants::flight::kApogeeDropM;
 		uint32_t apogee_samples = constants::flight::kApogeeSamples;
 		uint32_t apogee_timeout_ms = constants::flight::kApogeeTimeoutMs;
@@ -58,6 +66,7 @@ struct Config {
 		float landed_alt_m = constants::flight::kLandedAltM;
 		uint32_t landed_window_ms = constants::flight::kLandedWindowMs;
 		float landed_accel_tolerance_g = constants::flight::kLandedAccelToleranceG;
+		float landed_gyro_dps = constants::flight::kLandedGyroDps;
 		uint32_t landed_timeout_ms = constants::flight::kLandedTimeoutMs;
 };
 
@@ -177,6 +186,31 @@ class FlightStateMachine {
 		/// @param out Receives the transition.
 		void transitionTo(State to, Reason reason, Output& out);
 
+		/// Checks that the launch became a flight: that the rocket climbed confirm_alt_m before apogee_lockout_ms
+		/// ended. Otherwise it goes back to ARMED, so that a knock on the pad never fires anything.
+		///
+		/// @param t_us Current time.
+		/// @param out Receives the transition back to ARMED, if any.
+		/// @return true if the flight is confirmed, or there is still time to confirm it.
+		bool confirmFlight(uint32_t t_us, Output& out);
+
+		/// Follows gravity on the pad, and integrates the vertical velocity from the first sample over launch_g.
+		///
+		/// @param t_us Time of the sample.
+		/// @param sample Acceleration and angular velocity in SI units.
+		void trackInertial(uint32_t t_us, const ImuSample& sample);
+
+		/// Without a barometer: detects the apogee when the vertical velocity stops being positive.
+		///
+		/// @param t_us Time of the sample.
+		void detectApogeeImu(uint32_t t_us);
+
+		/// Without a barometer: detects the landing when the rocket lies still at 1 g.
+		///
+		/// @param t_us Time of the sample.
+		/// @param sample Acceleration and angular velocity in SI units.
+		void detectLandingImu(uint32_t t_us, const ImuSample& sample);
+
 		/// Tracks the altitude since launch to detect the apogee.
 		///
 		/// @param t_us Time of the sample.
@@ -218,6 +252,7 @@ class FlightStateMachine {
 		uint32_t launch_accel_since_us_ = 0;
 		bool launch_by_accel_ = false;
 		bool launch_by_baro_ = false;
+		bool flight_confirmed_ = false;
 
 		bool apogee_tracking_ = false;
 		float apogee_max_m_ = 0.0f;
@@ -226,6 +261,12 @@ class FlightStateMachine {
 
 		uint32_t main_below_count_ = 0;
 		bool main_altitude_detected_ = false;
+
+		bool has_last_imu_ = false;
+		uint32_t last_imu_us_ = 0;
+		bool pad_leveled_ = false;
+		float pad_ax_ = 0.0f, pad_ay_ = 0.0f, pad_az_ = 0.0f;
+		VerticalInertial inertial_;
 
 		bool landed_tracking_ = false;
 		uint32_t landed_window_start_us_ = 0;

@@ -21,6 +21,7 @@ class TestFlightLog {
 			RUN_TEST(headerFillsFourSectors);
 			RUN_TEST(headerDeclaresFullRates);
 			RUN_TEST(headerDeclaresSetup);
+			RUN_TEST(headerWithoutBarometer);
 			RUN_TEST(headerConvertsRegisterFields);
 			RUN_TEST(beginFailsIfSinkFails);
 			RUN_TEST(beginSyncsHeader);
@@ -100,7 +101,24 @@ class TestFlightLog {
 			TEST_ASSERT_NOT_NULL(strstr(json, "\"P\":[36477,-10685,3024,2855,140,-7,15500,-14600,6000]"));
 			TEST_ASSERT_NOT_NULL(strstr(json, "\"landed_accel_tolerance_g\":0.2"));
 			TEST_ASSERT_NOT_NULL(strstr(json, "\"main_alt_m\":150"));
-			TEST_ASSERT_NOT_NULL(strstr(json, "\"MAIN_TIMEOUT\"]"));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"LAUNCH_NOT_CONFIRMED\"]"));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"confirm_alt_m\":10"));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"use_baro\":true"));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"baro0\""));
+		}
+
+		static void headerWithoutBarometer() {
+			LogSetup log_setup = setup();
+			log_setup.has_baro = false;
+			log_setup.flight_config.use_baro = false;
+			MemoryLogSink sink;
+			FlightLog log(sink);
+			TEST_ASSERT_TRUE(log.begin(log_setup));
+			const char* json = jsonOf(sink);
+			TEST_ASSERT_NULL(strstr(json, "\"baro0\""));
+			TEST_ASSERT_NULL(strstr(json, "\"addr\":118"));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"imu0\""));
+			TEST_ASSERT_NOT_NULL(strstr(json, "\"use_baro\":false"));
 		}
 
 		static void headerConvertsRegisterFields() {

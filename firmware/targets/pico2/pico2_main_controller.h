@@ -21,8 +21,11 @@ class Pico2MainController : public IMainController {
 		/// @param drogue Opens the parachute that stabilizes the rocket. Must outlive this object.
 		/// @param main_parachute Opens the parachute for the descent. Must outlive this object.
 		/// @param indicator Tells the people around how the rocket is. Must outlive this object.
+		/// @param flight_config Thresholds and times of the state machine. With use_baro false, the barometer is
+		///                      not started, read nor logged.
 		Pico2MainController(ILogSink& log_sink, IArmInput& arm_input, IParachuteOutput& drogue,
-		                    IParachuteOutput& main_parachute, IIndicator& indicator);
+		                    IParachuteOutput& main_parachute, IIndicator& indicator,
+		                    const flight::Config& flight_config = {});
 
 		/// Starts the indicator with a short beep, and then the I2C bus, the sensors, the arm switch, the
 		/// parachute outputs and the log.

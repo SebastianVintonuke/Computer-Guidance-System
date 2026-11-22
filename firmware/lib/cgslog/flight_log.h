@@ -19,6 +19,8 @@ struct LogSetup {
 		/// Mounting orientation of the IMU, as in section 4.2 of the spec.
 		const char* imu_mount;
 
+		/// false to leave the barometer stream out of the header. The other baro_ fields are then ignored.
+		bool has_baro = true;
 		uint8_t baro_address;
 		bmp280::Config baro_config;
 		bmp280::Calibration baro_calibration;

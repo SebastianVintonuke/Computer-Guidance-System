@@ -76,6 +76,12 @@ const char* reasonName(Reason reason) {
 			return "MAIN_ALTITUDE";
 		case Reason::MainTimeout:
 			return "MAIN_TIMEOUT";
+		case Reason::ApogeeImu:
+			return "APOGEE_IMU";
+		case Reason::MainDelay:
+			return "MAIN_DELAY";
+		case Reason::LaunchNotConfirmed:
+			return "LAUNCH_NOT_CONFIRMED";
 	}
 	return "";
 }
@@ -85,6 +91,9 @@ void FlightStateMachine::onImu(uint32_t t_us, const ImuSample& sample) {
 	           constants::physics::kStandardGravityMs2;
 
 	if (calibrating_) addCalibrationImu(t_us, sample);
+	trackInertial(t_us, sample);
+	if (!config_.use_baro && state_ == State::InFlight) detectApogeeImu(t_us);
+	if (!config_.use_baro && state_ == State::Descent) detectLandingImu(t_us, sample);
 
 	if (state_ != State::Armed) return;
 	if (accel_g_ <= config_.launch_g) {
@@ -99,6 +108,7 @@ void FlightStateMachine::onImu(uint32_t t_us, const ImuSample& sample) {
 }
 
 void FlightStateMachine::onBaro(uint32_t t_us, const BaroSample& sample) {
+	if (!config_.use_baro) return;
 	if (calibrating_) {
 		calib_baro_count_++;
 		addToMean(calib_mean_.p0_pa, sample.pressure_pa, calib_baro_count_);
@@ -139,9 +149,11 @@ Output FlightStateMachine::update(uint32_t t_us, bool arm_closed, bool self_test
 			case State::Armed:
 				if (launch_by_accel_) {
 					phase_start_us_ = t_us;
+					flight_confirmed_ = false;
 					transitionTo(State::InFlight, Reason::LaunchAccel, out);
 				} else if (launch_by_baro_) {
 					phase_start_us_ = t_us;
+					flight_confirmed_ = false;
 					transitionTo(State::InFlight, Reason::LaunchBaro, out);
 				} else if (!switch_closed_) {
 					has_p0_ = false;
@@ -150,9 +162,11 @@ Output FlightStateMachine::update(uint32_t t_us, bool arm_closed, bool self_test
 				}
 				break;
 			case State::InFlight:
-				if (apogee_detected_) {
+				if (!confirmFlight(t_us, out)) {
+					break;
+				} else if (apogee_detected_) {
 					phase_start_us_ = t_us;
-					transitionTo(State::Apogee, Reason::ApogeeBaro, out);
+					transitionTo(State::Apogee, config_.use_baro ? Reason::ApogeeBaro : Reason::ApogeeImu, out);
 				} else if (hasElapsed(t_us, phase_start_us_, config_.apogee_timeout_ms)) {
 					phase_start_us_ = t_us;
 					transitionTo(State::Apogee, Reason::ApogeeTimeout, out);
@@ -163,7 +177,11 @@ Output FlightStateMachine::update(uint32_t t_us, bool arm_closed, bool self_test
 				transitionTo(State::Stabilization, Reason::ApogeeActionDone, out);
 				break;
 			case State::Stabilization:
-				if (main_altitude_detected_) {
+				if (!config_.use_baro) {
+					// Without altitude, the main opens a fixed time after the drogue.
+					if (hasElapsed(t_us, phase_start_us_, config_.main_delay_ms))
+						transitionTo(State::Descent, Reason::MainDelay, out);
+				} else if (main_altitude_detected_) {
 					transitionTo(State::Descent, Reason::MainAltitude, out);
 				} else if (hasElapsed(t_us, phase_start_us_, config_.main_timeout_ms)) {
 					transitionTo(State::Descent, Reason::MainTimeout, out);
@@ -241,10 +259,10 @@ void FlightStateMachine::updatePoweredOn(uint32_t t_us, bool self_test_ok, Outpu
 		return;
 	}
 	if (!hasElapsed(t_us, calib_start_us_, config_.calib_ms)) return;
-	if (calib_imu_count_ == 0 || calib_baro_count_ == 0) return;
+	if (calib_imu_count_ == 0 || (config_.use_baro && calib_baro_count_ == 0)) return;
 
 	calibrating_ = false;
-	has_p0_ = true;
+	has_p0_ = config_.use_baro;
 	p0_pa_ = calib_mean_.p0_pa;
 	altitude_m_ = 0.0f;
 	out.calibrated = true;
@@ -271,6 +289,79 @@ void FlightStateMachine::transitionTo(State to, Reason reason, Output& out) {
 	main_altitude_detected_ = false;
 	landed_tracking_ = false;
 	landed_detected_ = false;
+}
+
+bool FlightStateMachine::confirmFlight(uint32_t t_us, Output& out) {
+	// Either height is enough, so that one sensor failing cannot hold back a real flight.
+	const bool baro_high = config_.use_baro && has_p0_ && altitude_m_ >= config_.confirm_alt_m;
+	if (baro_high || inertial_.heightM() >= config_.confirm_alt_m) flight_confirmed_ = true;
+	if (flight_confirmed_ || !hasElapsed(t_us, phase_start_us_, config_.apogee_lockout_ms)) return true;
+
+	// The arm switch decides again from here: if it was opened meanwhile, the next update disarms.
+	if (!config_.use_baro) altitude_m_ = 0.0f;
+	transitionTo(State::Armed, Reason::LaunchNotConfirmed, out);
+	return false;
+}
+
+void FlightStateMachine::trackInertial(uint32_t t_us, const ImuSample& sample) {
+	const float dt_s = has_last_imu_ ? static_cast<float>(t_us - last_imu_us_) / units::kUsPerS : 0.0f;
+	has_last_imu_ = true;
+	last_imu_us_ = t_us;
+
+	switch (state_) {
+		case State::Armed:
+			if (accel_g_ <= config_.launch_g) {
+				// On the pad: follows gravity's direction through a low-pass filter, with the velocity held at 0. So the
+				// integration starts from the last sample before the rocket accelerates, and a knock that does not
+				// become a launch starts it over.
+				const float weight =
+					pad_leveled_ ? fminf(1.0f, dt_s * units::kMsPerS / static_cast<float>(config_.pad_level_ms)) : 1.0f;
+				pad_ax_ += weight * (sample.ax - pad_ax_);
+				pad_ay_ += weight * (sample.ay - pad_ay_);
+				pad_az_ += weight * (sample.az - pad_az_);
+				pad_leveled_ = true;
+				inertial_.level(pad_ax_, pad_ay_, pad_az_);
+				return;
+			}
+			inertial_.update(dt_s, sample);
+			return;
+		case State::InFlight:
+			inertial_.update(dt_s, sample);
+			if (!config_.use_baro) altitude_m_ = inertial_.heightM();
+			return;
+		case State::PoweredOn:
+			// The next arming levels again from scratch.
+			pad_leveled_ = false;
+			return;
+		default:
+			return;
+	}
+}
+
+void FlightStateMachine::detectApogeeImu(uint32_t t_us) {
+	if (!hasElapsed(t_us, phase_start_us_, config_.apogee_lockout_ms)) return;
+	if (inertial_.velocityMs() > 0.0f) {
+		apogee_below_count_ = 0;
+		return;
+	}
+	apogee_below_count_++;
+	if (apogee_below_count_ >= config_.apogee_samples) apogee_detected_ = true;
+}
+
+void FlightStateMachine::detectLandingImu(uint32_t t_us, const ImuSample& sample) {
+	const float rate_dps =
+		sqrtf(sample.gx * sample.gx + sample.gy * sample.gy + sample.gz * sample.gz) / units::kDegToRad;
+	const bool still = fabsf(accel_g_ - 1.0f) <= config_.landed_accel_tolerance_g && rate_dps <= config_.landed_gyro_dps;
+	if (!still) {
+		landed_tracking_ = false;
+		return;
+	}
+	if (!landed_tracking_) {
+		landed_tracking_ = true;
+		landed_window_start_us_ = t_us;
+		return;
+	}
+	if (hasElapsed(t_us, landed_window_start_us_, config_.landed_window_ms)) landed_detected_ = true;
 }
 
 void FlightStateMachine::detectApogee(uint32_t t_us) {

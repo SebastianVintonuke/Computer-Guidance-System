@@ -48,6 +48,11 @@ void JsonWriter::integer(int32_t value) {
 	append(text);
 }
 
+void JsonWriter::boolean(bool value) {
+	separate();
+	append(value ? "true" : "false");
+}
+
 void JsonWriter::number(float value) {
 	separate();
 	if (!isfinite(value)) {
