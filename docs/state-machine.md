@@ -52,7 +52,7 @@ Notas:
   de log está abierto. Si falla, se queda en POWERED_ON y lo indica con el buzzer.
 - **Calibración en rampa:** al cerrar el interruptor, el cohete tiene que estar quieto durante `calib_ms`. En
   ese tiempo se promedian el bias del giróscopo y la presión de referencia `p0`, y el resultado se escribe en
-  el stream `calib`. Se hace en la rampa (no al encender) para que `p0` corresponda al punto de lanzamiento.
+  el stream `calib`. Si se mueve, la calibración vuelve a empezar sola (ver [Armado](#armado)). Se hace en la rampa (no al encender) para que `p0` corresponda al punto de lanzamiento.
   Ver [Armado](#armado).
 - **Una vez en vuelo, el interruptor se ignora.** No se puede desarmar en el aire.
 - **El bloqueo después del despegue** (`apogee_lockout_ms`) evita falsos apogeos por transitorios de presión
@@ -78,6 +78,7 @@ ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log gua
 |---|---|
 | `arm_debounce_ms` | antirrebote del interruptor |
 | `calib_ms` | tiempo quieto para calibrar en la rampa |
+| `calib_gyro_spread_dps` | diferencia máxima, en °/s, entre la lectura más alta y la más baja de cada eje del giróscopo durante la calibración |
 | `launch_g` | umbral de aceleración para detectar el despegue |
 | `launch_ms` | tiempo que se tiene que sostener |
 | `launch_alt_m` | respaldo barométrico del despegue |
@@ -109,15 +110,30 @@ pre-disparo. Es lo más simple: la espera en la rampa ocupa espacio en la SD, pe
 
 ## Armado
 
-**El cohete tiene que estar en reposo durante la calibración.** El firmware no comprueba que esté quieto: promedia lo que mida
-durante `calib_ms`, aunque se mueva. En el banco, 2 de 4 armados a mano quedaron con errores de 2,1 y 5,6 °/s en el bias del giróscopo,
-y los otros 2 con hasta 0,25 °/s.
+**El cohete tiene que estar en reposo durante la calibración.** Antes de que el firmware lo comprobara, 2 de 4 armados a mano en el banco
+quedaron con errores de 2,1 y 5,6 °/s en el bias del giróscopo, y los otros 2 con hasta 0,25 °/s.
 
-1. **Antes de armar:** dejar el cohete quieto al menos 5 s, con 1 pitido corto cada 2 s. Es un valor provisorio, hasta medirlo en la rampa.
+**Cómo lo comprueba:** durante la calibración guarda, para cada eje del giróscopo, la lectura más alta y la más baja. Si en algún eje
+se separan más de `calib_gyro_spread_dps`, el cohete se movió: descarta todo lo promediado, incluida la presión, y vuelve a contar
+`calib_ms` desde esa muestra. Arma recién cuando pasa `calib_ms` entero sin moverse.
+
+- **Mide la diferencia y no el valor:** el bias de un giróscopo quieto puede ser de varios °/s, y es justamente lo que se calibra. La
+  diferencia no depende del bias, solo del ruido y del movimiento.
+- **Acota el error:** el bias es el promedio de las muestras, así que queda a menos de `calib_gyro_spread_dps` de cualquiera de ellas.
+- **Solo mira el giróscopo:** lo que se calibra es el bias del giróscopo y `p0`. Un empujón sin rotación no los arruina, y en la práctica
+  mover el cohete con la mano siempre lo rota algo.
+- **No detecta un giro lento y constante** durante toda la ventana, porque la diferencia queda chica. Es improbable a mano.
+- **Si nunca queda quieto, no arma**, por ejemplo con mucho viento en la rampa. Sigue con 1 pitido cada 2 s aunque el interruptor esté
+  cerrado, y el stream `status` lo muestra con `arm_switch` activo en POWERED_ON. Hay que medir en la rampa cuánto se mueve, y ajustar el
+  umbral si hace falta: cada log guarda el que usó.
+- En POWERED_ON la IMU se lee a 10 Hz, así que la ventana tiene unas 20 muestras.
+
+1. **Antes de armar:** dejar el cohete quieto, con 1 pitido corto cada 2 s.
 2. **Cerrar el interruptor:** con un toque suave, y soltarlo enseguida. La calibración empieza `arm_debounce_ms` después.
-3. **Después de cerrarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`.
-4. **Si se movió antes de esos 2 pitidos:** abrir el interruptor, esperar otra vez a que quede quieto y volver a cerrarlo. Al abrirlo se
-   descarta la calibración.
+3. **Después de cerrarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`, y más
+   si se movió.
+4. **Si se movió antes de esos 2 pitidos:** no hace falta abrir el interruptor. Basta con dejarlo quieto: la calibración vuelve a empezar
+   sola.
 
 ## Sonidos
 

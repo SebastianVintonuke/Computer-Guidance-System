@@ -24,6 +24,9 @@ class TestFlightStateMachine {
 			RUN_TEST(staysPoweredOnWithSwitchOpen);
 			RUN_TEST(armsAfterDebounceAndCalibration);
 			RUN_TEST(calibrationAveragesGyroAndPressure);
+			RUN_TEST(movingRestartsCalibration);
+			RUN_TEST(keepsRestartingWhileMoving);
+			RUN_TEST(spreadAtTheLimitStillArms);
 			RUN_TEST(bounceDoesNotStartCalibration);
 			RUN_TEST(failedSelfTestBlocksArming);
 			RUN_TEST(openingSwitchRestartsCalibration);
@@ -164,16 +167,57 @@ class TestFlightStateMachine {
 		static void calibrationAveragesGyroAndPressure() {
 			FlightStateMachine fsm;
 			uint32_t t = startCalibration(fsm, 0);
-			fsm.onImu(t + ms(1), accelG(1.0f, 0.01f));
-			fsm.onImu(t + ms(2), accelG(1.0f, 0.03f));
+			// A large bias, about 17.5 °/s, with a small spread: the rocket is still.
+			fsm.onImu(t + ms(1), accelG(1.0f, 0.300f));
+			fsm.onImu(t + ms(2), accelG(1.0f, 0.310f));
 			fsm.onBaro(t + ms(1), {100000.0f, 20.0f});
 			fsm.onBaro(t + ms(2), {100010.0f, 20.0f});
 			const Output out = fsm.update(t + ms(2000), true, true);
 			TEST_ASSERT_TRUE(out.calibrated);
-			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.02f, out.calibration.gx_bias_rad_s);
-			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.02f, out.calibration.gy_bias_rad_s);
-			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.02f, out.calibration.gz_bias_rad_s);
+			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.305f, out.calibration.gx_bias_rad_s);
+			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.305f, out.calibration.gy_bias_rad_s);
+			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.305f, out.calibration.gz_bias_rad_s);
 			TEST_ASSERT_FLOAT_WITHIN(0.02f, 100005.0f, out.calibration.p0_pa);
+		}
+
+		static void movingRestartsCalibration() {
+			FlightStateMachine fsm;
+			uint32_t t = startCalibration(fsm, 0);
+			fsm.onImu(t + ms(1), accelG(1.0f, 0.02f));
+			fsm.onBaro(t + ms(1), atAltitude(0.0f));
+			// 0.02 rad/s more is about 1.15 °/s, above calib_gyro_spread_dps: it moved at 1000 ms.
+			fsm.onImu(t + ms(1000), accelG(1.0f, 0.04f));
+			fsm.onImu(t + ms(1100), accelG(1.0f, 0.02f));
+			fsm.onBaro(t + ms(1100), atAltitude(0.0f));
+			TEST_ASSERT_FALSE(fsm.update(t + ms(2000), true, true).calibrated);
+			TEST_ASSERT_FALSE(fsm.update(t + ms(2999), true, true).calibrated);
+
+			const Output out = fsm.update(t + ms(3000), true, true);
+			assertTransition(out, State::PoweredOn, State::Armed, Reason::ArmSwitchOn);
+			// The sample taken while moving is not in the mean.
+			TEST_ASSERT_FLOAT_WITHIN(1e-5f, 0.02f, out.calibration.gx_bias_rad_s);
+		}
+
+		static void keepsRestartingWhileMoving() {
+			FlightStateMachine fsm;
+			uint32_t t = startCalibration(fsm, 0);
+			for (uint32_t i = 0; i < 50; i++) {
+				const float gyro_rad_s = (i % 2 == 0) ? 0.0f : 0.1f;
+				fsm.onImu(t + ms(100 * i), accelG(1.0f, gyro_rad_s));
+				fsm.onBaro(t + ms(100 * i), atAltitude(0.0f));
+				TEST_ASSERT_EQUAL_UINT8(State::PoweredOn, fsm.update(t + ms(100 * i), true, true).state);
+			}
+		}
+
+		static void spreadAtTheLimitStillArms() {
+			FlightStateMachine fsm;
+			uint32_t t = startCalibration(fsm, 0);
+			// 0.017 rad/s is about 0.97 °/s, just below calib_gyro_spread_dps.
+			fsm.onImu(t + ms(1), accelG(1.0f, 0.020f));
+			fsm.onImu(t + ms(500), accelG(1.0f, 0.037f));
+			fsm.onImu(t + ms(1000), accelG(1.0f, 0.025f));
+			fsm.onBaro(t + ms(1), atAltitude(0.0f));
+			TEST_ASSERT_TRUE(fsm.update(t + ms(2000), true, true).calibrated);
 		}
 
 		static void bounceDoesNotStartCalibration() {

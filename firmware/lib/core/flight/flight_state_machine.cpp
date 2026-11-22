@@ -84,12 +84,7 @@ void FlightStateMachine::onImu(uint32_t t_us, const ImuSample& sample) {
 	accel_g_ = sqrtf(sample.ax * sample.ax + sample.ay * sample.ay + sample.az * sample.az) /
 	           constants::physics::kStandardGravityMs2;
 
-	if (calibrating_) {
-		calib_imu_count_++;
-		addToMean(calib_mean_.gx_bias_rad_s, sample.gx, calib_imu_count_);
-		addToMean(calib_mean_.gy_bias_rad_s, sample.gy, calib_imu_count_);
-		addToMean(calib_mean_.gz_bias_rad_s, sample.gz, calib_imu_count_);
-	}
+	if (calibrating_) addCalibrationImu(t_us, sample);
 
 	if (state_ != State::Armed) return;
 	if (accel_g_ <= config_.launch_g) {
@@ -206,17 +201,43 @@ void FlightStateMachine::debounceArmSwitch(uint32_t t_us, bool closed) {
 	}
 }
 
+void FlightStateMachine::restartCalibration(uint32_t t_us) {
+	calibrating_ = true;
+	calib_start_us_ = t_us;
+	calib_imu_count_ = 0;
+	calib_baro_count_ = 0;
+	calib_mean_ = RampCalibration{};
+}
+
+void FlightStateMachine::addCalibrationImu(uint32_t t_us, const ImuSample& sample) {
+	// The bias is the mean, so it can be off by up to the spread. The spread does not depend on the bias.
+	const float gyro_rad_s[] = {sample.gx, sample.gy, sample.gz};
+	const float max_spread_rad_s = config_.calib_gyro_spread_dps * units::kDegToRad;
+	for (int axis = 0; axis < 3; axis++) {
+		float& low = calib_gyro_min_rad_s_[axis];
+		float& high = calib_gyro_max_rad_s_[axis];
+		low = (calib_imu_count_ == 0) ? gyro_rad_s[axis] : fminf(low, gyro_rad_s[axis]);
+		high = (calib_imu_count_ == 0) ? gyro_rad_s[axis] : fmaxf(high, gyro_rad_s[axis]);
+		if (high - low > max_spread_rad_s) {
+			// It moved: the time to stay still counts again from here, without this sample.
+			restartCalibration(t_us);
+			return;
+		}
+	}
+
+	calib_imu_count_++;
+	addToMean(calib_mean_.gx_bias_rad_s, sample.gx, calib_imu_count_);
+	addToMean(calib_mean_.gy_bias_rad_s, sample.gy, calib_imu_count_);
+	addToMean(calib_mean_.gz_bias_rad_s, sample.gz, calib_imu_count_);
+}
+
 void FlightStateMachine::updatePoweredOn(uint32_t t_us, bool self_test_ok, Output& out) {
 	if (!switch_closed_ || !self_test_ok) {
 		calibrating_ = false;
 		return;
 	}
 	if (!calibrating_) {
-		calibrating_ = true;
-		calib_start_us_ = t_us;
-		calib_imu_count_ = 0;
-		calib_baro_count_ = 0;
-		calib_mean_ = RampCalibration{};
+		restartCalibration(t_us);
 		return;
 	}
 	if (!hasElapsed(t_us, calib_start_us_, config_.calib_ms)) return;

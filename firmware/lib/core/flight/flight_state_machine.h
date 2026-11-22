@@ -43,6 +43,7 @@ constexpr int kReasonCount = static_cast<int>(Reason::MainTimeout) + 1;
 struct Config {
 		uint32_t arm_debounce_ms = constants::flight::kArmDebounceMs;
 		uint32_t calib_ms = constants::flight::kCalibMs;
+		float calib_gyro_spread_dps = constants::flight::kCalibGyroSpreadDps;
 		float launch_g = constants::flight::kLaunchG;
 		uint32_t launch_ms = constants::flight::kLaunchMs;
 		float launch_alt_m = constants::flight::kLaunchAltM;
@@ -151,6 +152,17 @@ class FlightStateMachine {
 		/// @param closed Raw state of the switch: true if closed.
 		void debounceArmSwitch(uint32_t t_us, bool closed);
 
+		/// Starts the calibration over, with no samples.
+		///
+		/// @param t_us Time the new calibration starts.
+		void restartCalibration(uint32_t t_us);
+
+		/// Adds an IMU sample to the calibration, or starts it over if the rocket moved.
+		///
+		/// @param t_us Time of the sample.
+		/// @param sample Angular velocity to average.
+		void addCalibrationImu(uint32_t t_us, const ImuSample& sample);
+
 		/// Advances the calibration, arming if it finishes.
 		///
 		/// @param t_us Current time.
@@ -194,6 +206,8 @@ class FlightStateMachine {
 		uint32_t calib_imu_count_ = 0;
 		uint32_t calib_baro_count_ = 0;
 		RampCalibration calib_mean_;
+		float calib_gyro_min_rad_s_[3] = {};
+		float calib_gyro_max_rad_s_[3] = {};
 
 		bool has_p0_ = false;
 		float p0_pa_ = 0.0f;

@@ -98,7 +98,7 @@ Los lectores **ignoran las claves desconocidas**. Esto permite agregar informaci
     "apogee_lockout_ms": 3000, "apogee_drop_m": 2.0, "apogee_samples": 5, "apogee_timeout_ms": 25000,
     "main_alt_m": 150, "main_delay_ms": 1000, "main_samples": 5, "main_timeout_ms": 30000,
     "landed_alt_m": 2.0, "landed_window_ms": 5000, "landed_accel_tolerance_g": 0.2, "landed_timeout_ms": 600000,
-    "arm_debounce_ms": 200, "calib_ms": 2000
+    "arm_debounce_ms": 200, "calib_ms": 2000, "calib_gyro_spread_dps": 1.0
   }
 }
 ```

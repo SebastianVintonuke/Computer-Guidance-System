@@ -41,6 +41,7 @@
 	"flight": {
 		"arm_debounce_ms": { "type": "uint32_t", "value": 200 },
 		"calib_ms": { "type": "uint32_t", "value": 2000 },
+		"calib_gyro_spread_dps": { "type": "float", "value": 1.0 },
 		"launch_g": { "type": "float", "value": 3.0 },
 		"launch_ms": { "type": "uint32_t", "value": 100 },
 		"launch_alt_m": { "type": "float", "value": 20.0 },

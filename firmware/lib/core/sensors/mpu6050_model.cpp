@@ -3,11 +3,10 @@
 #include <math.h>
 
 #include "generated_constants.h"
+#include "units.h"
 
 namespace mpu6050 {
 namespace {
-
-constexpr float kDegToRad = 3.14159265f / 180.0f;
 
 int16_t bigEndian16(const uint8_t* data) {
 	return static_cast<int16_t>((static_cast<uint16_t>(data[0]) << 8) | data[1]);
@@ -33,7 +32,7 @@ ImuSample toSi(const ImuRaw& raw, const Config& config, const GyroBias& bias) {
 		constants::physics::kStandardGravityMs2 /
 		constants::sensors::kMpu6050AccelLsbPerG[static_cast<uint8_t>(config.accel_range)];
 	const float gyro_scale =
-		kDegToRad / constants::sensors::kMpu6050GyroLsbPerDps[static_cast<uint8_t>(config.gyro_range)];
+		units::kDegToRad / constants::sensors::kMpu6050GyroLsbPerDps[static_cast<uint8_t>(config.gyro_range)];
 
 	ImuSample sample;
 	sample.ax = raw.ax * accel_scale;
@@ -47,7 +46,7 @@ ImuSample toSi(const ImuRaw& raw, const Config& config, const GyroBias& bias) {
 
 GyroBias gyroBiasFromSi(float gx_rad_s, float gy_rad_s, float gz_rad_s, const Config& config) {
 	const float counts_per_rad_s =
-		constants::sensors::kMpu6050GyroLsbPerDps[static_cast<uint8_t>(config.gyro_range)] / kDegToRad;
+		constants::sensors::kMpu6050GyroLsbPerDps[static_cast<uint8_t>(config.gyro_range)] / units::kDegToRad;
 
 	GyroBias bias;
 	bias.gx = static_cast<int16_t>(lroundf(gx_rad_s * counts_per_rad_s));

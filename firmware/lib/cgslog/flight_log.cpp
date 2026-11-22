@@ -190,6 +190,7 @@ void writeFlightConfig(JsonWriter& json, const flight::Config& config) {
 	integerMember(json, "landed_timeout_ms", static_cast<int32_t>(config.landed_timeout_ms));
 	integerMember(json, "arm_debounce_ms", static_cast<int32_t>(config.arm_debounce_ms));
 	integerMember(json, "calib_ms", static_cast<int32_t>(config.calib_ms));
+	numberMember(json, "calib_gyro_spread_dps", config.calib_gyro_spread_dps);
 	json.endObject();
 }
 
