@@ -11,4 +11,5 @@ constexpr uint8_t kSdSckPin = 18;
 constexpr uint8_t kSdMosiPin = 19;
 constexpr uint8_t kDrogueLedPin = 20;
 constexpr uint8_t kMainLedPin = 21;
+constexpr uint8_t kBankChargePin = 22;
 constexpr uint8_t kLedPin = 25;

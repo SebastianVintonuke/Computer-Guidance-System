@@ -38,6 +38,9 @@ static GpioIndicator indicator(kBuzzerPin, kLedPin);
 static Pico2MainController controller(log_sink, arm_input, drogue, main_parachute, indicator);
 
 void setup() {
+	// Nothing charges the capacitor bank yet, so its switch is held off from the start instead of left floating.
+	pinMode(kBankChargePin, OUTPUT);
+	digitalWrite(kBankChargePin, LOW);
 	Serial.begin(kConsoleBaud);
 	controller.begin();
 }
