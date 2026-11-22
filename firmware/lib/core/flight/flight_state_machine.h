@@ -51,6 +51,8 @@ struct Config {
 		uint32_t calib_ms = constants::flight::kCalibMs;
 		float calib_gyro_spread_dps = constants::flight::kCalibGyroSpreadDps;
 		uint32_t pad_level_ms = constants::flight::kPadLevelMs;
+		float pad_rest_tolerance_g = constants::flight::kPadRestToleranceG;
+		uint32_t pad_rest_ms = constants::flight::kPadRestMs;
 		float launch_g = constants::flight::kLaunchG;
 		uint32_t launch_ms = constants::flight::kLaunchMs;
 		float launch_alt_m = constants::flight::kLaunchAltM;
@@ -198,7 +200,7 @@ class FlightStateMachine {
 		/// @return true if the flight is confirmed, or there is still time to confirm it.
 		bool confirmFlight(uint32_t t_us, Output& out);
 
-		/// Follows gravity on the pad, and integrates the vertical velocity from the first sample over launch_g.
+		/// Follows gravity on the pad, and integrates the vertical velocity from the first sample away from rest.
 		///
 		/// @param t_us Time of the sample.
 		/// @param sample Acceleration and angular velocity in SI units.
@@ -270,6 +272,9 @@ class FlightStateMachine {
 		bool has_last_imu_ = false;
 		uint32_t last_imu_us_ = 0;
 		bool pad_leveled_ = false;
+		bool integrating_ = false;
+		bool resting_ = false;
+		uint32_t rest_since_us_ = 0;
 		float pad_ax_ = 0.0f, pad_ay_ = 0.0f, pad_az_ = 0.0f;
 		VerticalInertial inertial_;
 

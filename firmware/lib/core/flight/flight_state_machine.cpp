@@ -315,22 +315,34 @@ void FlightStateMachine::trackInertial(uint32_t t_us, const ImuSample& sample) {
 	last_imu_us_ = t_us;
 
 	switch (state_) {
-		case State::Armed:
-			if (accel_g_ <= config_.launch_g) {
-				// On the pad: follows gravity's direction through a low-pass filter, with the velocity held at 0. So the
-				// integration starts from the last sample before the rocket accelerates, and a knock that does not
-				// become a launch starts it over.
-				const float weight =
-					pad_leveled_ ? fminf(1.0f, dt_s * units::kMsPerS / static_cast<float>(config_.pad_level_ms)) : 1.0f;
-				pad_ax_ += weight * (sample.ax - pad_ax_);
-				pad_ay_ += weight * (sample.ay - pad_ay_);
-				pad_az_ += weight * (sample.az - pad_az_);
-				pad_leveled_ = true;
-				inertial_.level(pad_ax_, pad_ay_, pad_az_);
+		case State::Armed: {
+			// On the pad the rocket rests at 1 g. The integration starts with the first sample away from rest, and only
+			// a while at rest starts it over: a motor whose thrust shakes around launch_g must not reset it.
+			const bool at_rest = fabsf(accel_g_ - 1.0f) <= config_.pad_rest_tolerance_g;
+			if (!at_rest) {
+				resting_ = false;
+				integrating_ = true;
+			} else if (!resting_) {
+				resting_ = true;
+				rest_since_us_ = t_us;
+			}
+			if (integrating_ && resting_ && hasElapsed(t_us, rest_since_us_, config_.pad_rest_ms)) integrating_ = false;
+			if (integrating_) {
+				inertial_.update(dt_s, sample);
 				return;
 			}
-			inertial_.update(dt_s, sample);
+
+			// Follows gravity's direction through a low-pass filter, with the velocity held at 0. Only samples at rest,
+			// so that the thrust never counts as gravity.
+			const float weight =
+				pad_leveled_ ? fminf(1.0f, dt_s * units::kMsPerS / static_cast<float>(config_.pad_level_ms)) : 1.0f;
+			pad_ax_ += weight * (sample.ax - pad_ax_);
+			pad_ay_ += weight * (sample.ay - pad_ay_);
+			pad_az_ += weight * (sample.az - pad_az_);
+			pad_leveled_ = true;
+			inertial_.level(pad_ax_, pad_ay_, pad_az_);
 			return;
+		}
 		case State::InFlight:
 			inertial_.update(dt_s, sample);
 			if (!config_.use_baro) altitude_m_ = inertial_.heightM();
@@ -338,6 +350,8 @@ void FlightStateMachine::trackInertial(uint32_t t_us, const ImuSample& sample) {
 		case State::PoweredOn:
 			// The next arming levels again from scratch.
 			pad_leveled_ = false;
+			integrating_ = false;
+			resting_ = false;
 			return;
 		default:
 			return;

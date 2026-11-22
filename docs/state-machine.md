@@ -83,6 +83,8 @@ ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log gua
 | `arm_debounce_ms` | antirrebote del interruptor |
 | `calib_ms` | tiempo quieto para calibrar en la rampa |
 | `use_baro` | `false` en la versión [sin barómetro](#sin-barómetro) |
+| `pad_rest_tolerance_g` | sin barómetro: cuánto se puede apartar \|a\| de 1 g para considerar que el cohete está en reposo |
+| `pad_rest_ms` | sin barómetro: tiempo en reposo que vuelve a cero la integración, después de un golpe |
 | `pad_level_ms` | sin barómetro: constante de tiempo del filtro que toma la dirección de la gravedad en la rampa |
 | `calib_gyro_spread_dps` | diferencia máxima, en °/s, entre la lectura más alta y la más baja de cada eje del giróscopo durante la calibración |
 | `launch_g` | umbral de aceleración para detectar el despegue |
@@ -176,8 +178,8 @@ con `LAUNCH_NOT_CONFIRMED`, sin disparar nada, y el interruptor de armado vuelve
 
 - **Alcanza con cualquiera de las dos alturas:** la barométrica o la [inercial](#sin-barómetro). Así, un sensor que falla no puede
   frenar un vuelo real. La inercial se calcula en las dos versiones.
-- **Está pensada para no molestar a un vuelo real.** En la simulación, el cohete pasa los 10 m a los 0,58 s del despegue y a los 3 s va
-  por los 200 m. En cambio, en una prueba en la placa, un tirón de 7 g con la mano subió unos 2 m.
+- **Está pensada para no molestar a un vuelo real.** En el modelo de OpenRocket del cohete final (H68), pasa los 10 m a los 1,15 s del
+  encendido y a los 3 s va por los 98 m. En cambio, en una prueba en la placa, un tirón de 7 g con la mano subió unos 2 m.
 - **El apogeo por tiempo** (`apogee_timeout_ms`) también necesita el vuelo confirmado.
 
 ## Disparo con el banco
@@ -190,7 +192,7 @@ sección `firing` de [constants.jsonc](../shared/constants.jsonc).
 
 - **Al [confirmar el vuelo](#confirmación-del-vuelo)**, no antes, y cuando pasaron al menos `prepare_after_launch_ms` desde el
   despegue (0 en vuelo, así que carga al confirmar). En la rampa el banco está vacío: un golpe, un error o una falla de
-  software no tienen con qué encender nada. La confirmación llega unos 0,6 s después del despegue, y el banco llega a 8,8 V en 0,25 s,
+  software no tienen con qué encender nada. La confirmación llega poco más de 1 s después del encendido (H68), y el banco llega a 8,8 V en 0,25 s,
   así que está listo segundos antes del apogeo.
 - **Se mantiene cargado hasta el apogeo.** La batería de 9 V compensa lo que pierden los capacitores (unos 0,1 V/s).
 - **Se recarga entre el drogue y el principal.**
@@ -208,8 +210,8 @@ sección `firing` de [constants.jsonc](../shared/constants.jsonc).
 
 - **Nunca hay dos nicrom prendidos a la vez,** ni un nicrom con la carga prendida.
 - **Cada nicrom se enciende una sola vez.**
-- **Si el principal se pide durante el pulso del drogue, espera** al final del pulso y a la recarga. En la versión sin barómetro sale
-  1,3 s a 1,5 s después del drogue, aunque `main_delay_ms` sea 1 s.
+- **Si el principal se pide durante el pulso del drogue, espera** al final del pulso y a la recarga. Con `main_delay_ms` en 2 s no
+  hace falta: el pulso del drogue termina a 1,05 s y el banco ya está cargado cuando llega el pedido.
 
 - **Después del último nicrom deja de cargar,** para que nadie tenga que manipular un banco cargado al recuperar el cohete.
 
@@ -251,15 +253,17 @@ Los respaldos por tiempo (`apogee_timeout_ms` y `landed_timeout_ms`) son los mis
 
 **Velocidad inercial** (`core/flight/inertial`):
 
-1. **En la rampa:** mientras \|a\| no pasa `launch_g`, toma la dirección de la gravedad con un filtro pasa-bajos y deja la velocidad
-   y la altura en 0.
-2. **Desde la primera muestra que pasa `launch_g`:** gira la actitud con el giróscopo, ya sin bias, lleva la aceleración a la
-   vertical, le resta la gravedad medida en la rampa e integra. Si un golpe no llega a ser despegue, la velocidad vuelve a 0.
+1. **En la rampa:** con \|a\| a 1 g ± `pad_rest_tolerance_g`, toma la dirección de la gravedad con un filtro pasa-bajos y deja la
+   velocidad y la altura en 0. Solo esas muestras cuentan como gravedad: el empuje nunca.
+2. **Desde la primera muestra fuera del reposo:** gira la actitud con el giróscopo, ya sin bias, lleva la aceleración a la vertical,
+   le resta la gravedad medida en la rampa e integra. No depende de `launch_g`: el H68 arranca suave y vibra alrededor de 2 g, y
+   volver a cero en cada muestra por debajo perdía la velocidad del primer tramo. La velocidad vuelve a 0 solo si el cohete queda en
+   reposo `pad_rest_ms` seguidos, como después de un golpe que no llegó a ser despegue.
 3. **Resultado:**
    - **Funciona montada de cualquier lado,** porque la vertical sale de la gravedad medida, no del montaje.
    - **El error crece con el tiempo,** así que sirve para los segundos entre el despegue y el apogeo, no para el descenso.
-   - **En la simulación** detectó el apogeo entre 0,5 s antes y 0,15 s después del real, con 5 semillas. La altura estimada quedó entre
-     −6 % y +1 % de la real. Para comparar, con barómetro lo detecta unos 0,8 s tarde.
+   - **En la simulación del cohete final (H68)** detectó el apogeo entre 0 y 0,2 s después del real, nunca antes, con 10 semillas. La
+     altura estimada quedó entre −1 % y +5 % de la real (207 a 219 m, contra 209,6 m). Con barómetro lo detecta unos 0,7 s tarde.
 
 **Qué no hace:** el principal abre `main_delay_ms` después del *drogue*, sin importar la altura. Abrirlo tan arriba hace que el cohete
 derive más con el viento.

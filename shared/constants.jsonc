@@ -36,15 +36,23 @@
 		"barometric_exponent_divisor": { "type": "float", "value": 5.255 },
 	},
 
-	// Default parameters of the state machine, explained in docs/state-machine.md. These are provisional, to be adjusted with
-	// bench tests. Every log records the ones it flew with, so they are firmware-only: a reader takes them from the log.
+	// Default parameters of the state machine, explained in docs/state-machine.md. The ones marked "H68" come from the team's
+	// OpenRocket model of the final rocket (Modelo LASC v1: H68 motor, 2.285 kg, apogee 211 m at 7.85 s, 2.6 s burn). Every
+	// log records the ones it flew with, so they are firmware-only: a reader takes them from the log.
 	"flight": {
 		"arm_debounce_ms": { "type": "uint32_t", "value": 200 },
 		"calib_ms": { "type": "uint32_t", "value": 2000 },
-		"calib_gyro_spread_dps": { "type": "float", "value": 1.0 },
+		// The gyro's noise at rest reached 0.73 °/s on the board.
+		"calib_gyro_spread_dps": { "type": "float", "value": 1.5 },
 		// Without a barometer: time constant of the filter that takes gravity's direction on the pad.
 		"pad_level_ms": { "type": "uint32_t", "value": 500 },
-		"launch_g": { "type": "float", "value": 3.0 },
+		// Without a barometer: at rest means |a| within this of 1 g. Only those samples give gravity's direction, and any
+		// other starts the integration.
+		"pad_rest_tolerance_g": { "type": "float", "value": 0.1 },
+		// Without a barometer: time at rest that starts the integration over, after a knock that was not a launch.
+		"pad_rest_ms": { "type": "uint32_t", "value": 200 },
+		// H68: the IMU reads over 2 g from 0.16 s for 2 s, but over 3 g only from 0.55 s, with a 3.1 g average.
+		"launch_g": { "type": "float", "value": 2.0 },
 		"launch_ms": { "type": "uint32_t", "value": 100 },
 		"launch_alt_m": { "type": "float", "value": 20.0 },
 		"apogee_lockout_ms": { "type": "uint32_t", "value": 3000 },
@@ -55,16 +63,19 @@
 		"prepare_after_launch_ms": { "type": "uint32_t", "value": 0 },
 		"apogee_drop_m": { "type": "float", "value": 2.0 },
 		"apogee_samples": { "type": "uint32_t", "value": 5 },
-		"apogee_timeout_ms": { "type": "uint32_t", "value": 25000 },
+		// H68: apogee at 7.85 s. Without parachutes it would hit the ground at about 14 s.
+		"apogee_timeout_ms": { "type": "uint32_t", "value": 10000 },
 		"main_alt_m": { "type": "float", "value": 150.0 },
-		"main_delay_ms": { "type": "uint32_t", "value": 1000 },
+		// As in the bench rehearsal. Leaves the bank time to charge again after the drogue.
+		"main_delay_ms": { "type": "uint32_t", "value": 2000 },
 		"main_samples": { "type": "uint32_t", "value": 5 },
 		"main_timeout_ms": { "type": "uint32_t", "value": 30000 },
 		"landed_alt_m": { "type": "float", "value": 2.0 },
 		"landed_window_ms": { "type": "uint32_t", "value": 5000 },
 		"landed_accel_tolerance_g": { "type": "float", "value": 0.2 },
 		"landed_gyro_dps": { "type": "float", "value": 5.0 },
-		"landed_timeout_ms": { "type": "uint32_t", "value": 600000 },
+		// H68: on the ground at 30 s, so the beacon starts within 2 min even if the landing goes unseen.
+		"landed_timeout_ms": { "type": "uint32_t", "value": 120000 },
 	},
 
 	// Time between samples of each stream, by state. 0 means the stream is off. Firmware-only, like "flight".

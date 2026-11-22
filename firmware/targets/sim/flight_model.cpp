@@ -7,16 +7,23 @@ namespace {
 constexpr double kStepS = 0.001;
 constexpr double kGravityMs2 = 9.80665;
 
-// An invented rocket. It reaches about 400 m, and it comes down at about 20 m/s with the drogue and at
-// about 6 m/s with the main parachute.
-constexpr double kLiftoffS = 15.0;
-constexpr double kMassKg = 1.2;
-constexpr double kThrustN = 80.0;
-constexpr double kThrustRampS = 0.05;
-constexpr double kBurnS = 1.8;
-constexpr double kBodyDragKgPerM = 0.001;
-constexpr double kDrogueDragKgPerM = 0.03;
-constexpr double kMainDragKgPerM = 0.33;
+// The final rocket, from the team's OpenRocket model (Modelo LASC v1): an H68 motor, 2.285 kg at liftoff and 180 g of
+// propellant. It reaches about 211 m at 7.85 s, and comes down at 13 m/s with the drogue and at 7.8 m/s with both
+// parachutes. The model flies straight up.
+constexpr double kLiftoffS = 15.0;  // The motor's ignition.
+constexpr double kLiftoffMassKg = 2.285;
+constexpr double kPropellantKg = 0.180;
+// The H68's thrust every 0.1 s from ignition, from the same model.
+constexpr double kThrustStepS = 0.1;
+constexpr double kThrustN[] = {5.6,  31.2, 52.2, 60.1, 59.3, 63.7, 71.8, 79.2, 85.2, 90.0, 93.6, 98.3, 99.7, 99.7,
+                               98.0, 97.4, 94.5, 90.8, 83.1, 74.1, 62.9, 54.0, 45.5, 38.8, 29.3, 17.7, 0.0};
+constexpr int kThrustPoints = sizeof(kThrustN) / sizeof(kThrustN[0]);
+constexpr double kBurnS = kThrustStepS * (kThrustPoints - 1);
+// Drag force over the speed squared. The body's is the model's average while climbing; the parachutes' give its
+// descent speeds.
+constexpr double kBodyDragKgPerM = 0.00125;
+constexpr double kDrogueDragKgPerM = 0.121;
+constexpr double kMainDragKgPerM = 0.218;
 constexpr double kChuteOpeningS = 0.5;
 constexpr double kImpactS = 0.05;
 constexpr double kTipOverS = 0.6;
@@ -30,11 +37,18 @@ constexpr double kTwoPi = 6.283185307179586;
 constexpr double kQuarterTurn = kTwoPi / 4.0;
 
 double thrustN(double since_ignition_s) {
-	if (since_ignition_s < 0.0 || since_ignition_s > kBurnS) return 0.0;
-	if (since_ignition_s < kThrustRampS) return kThrustN * since_ignition_s / kThrustRampS;
-	if (since_ignition_s > kBurnS - kThrustRampS)
-		return kThrustN * (kBurnS - since_ignition_s) / kThrustRampS;
-	return kThrustN;
+	if (since_ignition_s < 0.0 || since_ignition_s >= kBurnS) return 0.0;
+	const double position = since_ignition_s / kThrustStepS;
+	const int index = static_cast<int>(position);
+	const double fraction = position - index;
+	return kThrustN[index] + (kThrustN[index + 1] - kThrustN[index]) * fraction;
+}
+
+// The propellant burns at an even rate.
+double massKg(double since_ignition_s) {
+	if (since_ignition_s <= 0.0) return kLiftoffMassKg;
+	const double burnt = since_ignition_s >= kBurnS ? 1.0 : since_ignition_s / kBurnS;
+	return kLiftoffMassKg - kPropellantKg * burnt;
 }
 
 // A parachute pulls more and more until it is fully open.
@@ -136,5 +150,5 @@ double FlightModel::flyingAccelMs2() const {
 	const double drag_kg_per_m = kBodyDragKgPerM + chuteDragKgPerM(kDrogueDragKgPerM, t_s_, drogue_s_) +
 	                             chuteDragKgPerM(kMainDragKgPerM, t_s_, main_s_);
 	const double drag_n = -drag_kg_per_m * velocity_ms_ * fabs(velocity_ms_);
-	return (thrustN(t_s_ - kLiftoffS) + drag_n) / kMassKg - kGravityMs2;
+	return (thrustN(t_s_ - kLiftoffS) + drag_n) / massKg(t_s_ - kLiftoffS) - kGravityMs2;
 }

@@ -15,6 +15,8 @@ void tearDown() {}
 
 static constexpr float kP0Pa = 101325.0f;
 static constexpr float kGravity = 9.80665f;
+// The default parameters, so that the tests follow when they are tuned.
+static const flight::Config kDefaults;
 
 /// Tests for flight_state_machine. Sequences from docs/state-machine.md, with its default parameters.
 class TestFlightStateMachine {
@@ -76,6 +78,7 @@ class TestFlightStateMachine {
 			RUN_TEST(imuOnlyIgnoresBarometer);
 			RUN_TEST(imuOnlyApogeeWhenVelocityTurns);
 			RUN_TEST(imuOnlyKnockOnPadDoesNotCount);
+			RUN_TEST(imuOnlyShakyThrustKeepsIntegrating);
 			RUN_TEST(imuOnlyMainAfterItsDelay);
 			RUN_TEST(imuOnlyLandsWhenStill);
 			RUN_TEST(imuOnlyNoLandingWhileTurning);
@@ -158,7 +161,7 @@ class TestFlightStateMachine {
 
 		static uint32_t reachStabilization(FlightStateMachine& fsm, uint32_t t) {
 			t = launch(fsm, t);
-			t += ms(25000);
+			t += ms(kDefaults.apogee_timeout_ms);
 			fsm.update(t, true, true);
 			t += ms(10);
 			const Output out = fsm.update(t, true, true);
@@ -167,7 +170,7 @@ class TestFlightStateMachine {
 		}
 
 		static uint32_t reachDescent(FlightStateMachine& fsm, uint32_t t) {
-			t = reachStabilization(fsm, t) + ms(30000);
+			t = reachStabilization(fsm, t) + ms(kDefaults.main_timeout_ms);
 			const Output out = fsm.update(t, true, true);
 			TEST_ASSERT_EQUAL_UINT8(State::Descent, out.state);
 			return t;
@@ -222,8 +225,8 @@ class TestFlightStateMachine {
 			uint32_t t = startCalibration(fsm, 0);
 			fsm.onImu(t + ms(1), accelG(1.0f, 0.02f));
 			fsm.onBaro(t + ms(1), atAltitude(0.0f));
-			// 0.02 rad/s more is about 1.15 °/s, above calib_gyro_spread_dps: it moved at 1000 ms.
-			fsm.onImu(t + ms(1000), accelG(1.0f, 0.04f));
+			// 0.035 rad/s more is about 2 °/s, above calib_gyro_spread_dps: it moved at 1000 ms.
+			fsm.onImu(t + ms(1000), accelG(1.0f, 0.055f));
 			fsm.onImu(t + ms(1100), accelG(1.0f, 0.02f));
 			fsm.onBaro(t + ms(1100), atAltitude(0.0f));
 			TEST_ASSERT_FALSE(fsm.update(t + ms(2000), true, true).calibrated);
@@ -249,9 +252,9 @@ class TestFlightStateMachine {
 		static void spreadAtTheLimitStillArms() {
 			FlightStateMachine fsm;
 			uint32_t t = startCalibration(fsm, 0);
-			// 0.017 rad/s is about 0.97 °/s, just below calib_gyro_spread_dps.
+			// 0.025 rad/s is about 1.43 °/s, just below calib_gyro_spread_dps.
 			fsm.onImu(t + ms(1), accelG(1.0f, 0.020f));
-			fsm.onImu(t + ms(500), accelG(1.0f, 0.037f));
+			fsm.onImu(t + ms(500), accelG(1.0f, 0.045f));
 			fsm.onImu(t + ms(1000), accelG(1.0f, 0.025f));
 			fsm.onBaro(t + ms(1), atAltitude(0.0f));
 			TEST_ASSERT_TRUE(fsm.update(t + ms(2000), true, true).calibrated);
@@ -432,14 +435,14 @@ class TestFlightStateMachine {
 		static void apogeeTimeout() {
 			FlightStateMachine fsm;
 			uint32_t t = launch(fsm, 0);
-			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(24999), true, true).state);
-			const Output out = fsm.update(t + ms(25000), true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(kDefaults.apogee_timeout_ms - 1), true, true).state);
+			const Output out = fsm.update(t + ms(kDefaults.apogee_timeout_ms), true, true);
 			assertTransition(out, State::InFlight, State::Apogee, Reason::ApogeeTimeout);
 		}
 
 		static void apogeeMovesToStabilizationOnNextUpdate() {
 			FlightStateMachine fsm;
-			uint32_t t = launch(fsm, 0) + ms(25000);
+			uint32_t t = launch(fsm, 0) + ms(kDefaults.apogee_timeout_ms);
 			TEST_ASSERT_EQUAL_UINT8(State::Apogee, fsm.update(t, true, true).state);
 			const Output out = fsm.update(t + 1, true, true);
 			assertTransition(out, State::Apogee, State::Stabilization, Reason::ApogeeActionDone);
@@ -464,7 +467,7 @@ class TestFlightStateMachine {
 		static void drogueDeploysOnApogeeTimeoutToo() {
 			FlightStateMachine fsm;
 			uint32_t t = launch(fsm, 0);
-			TEST_ASSERT_TRUE(fsm.update(t + ms(25000), true, true).deploy_drogue);
+			TEST_ASSERT_TRUE(fsm.update(t + ms(kDefaults.apogee_timeout_ms), true, true).deploy_drogue);
 		}
 
 		static void nothingDeploysBeforeApogee() {
@@ -515,19 +518,20 @@ class TestFlightStateMachine {
 			FlightStateMachine fsm;
 			// The state machine reached the apogee 10 ms before this time.
 			uint32_t t = reachStabilization(fsm, 0);
-			for (int i = 0; i < 20; i++) fsm.onBaro(t + ms(i * 40), atAltitude(50.0f));
-			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(t + ms(760), true, true).state);
-			for (int i = 25; i < 30; i++) fsm.onBaro(t + ms(i * 40), atAltitude(50.0f));
-			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t + ms(1160), true, true).state);
+			const uint32_t delay_ms = kDefaults.main_delay_ms;
+			for (uint32_t at = 0; at < delay_ms - 200; at += 40) fsm.onBaro(t + ms(at), atAltitude(50.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(t + ms(delay_ms - 240), true, true).state);
+			for (uint32_t at = delay_ms; at < delay_ms + 200; at += 40) fsm.onBaro(t + ms(at), atAltitude(50.0f));
+			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t + ms(delay_ms + 160), true, true).state);
 		}
 
 		static void mainDeploysOnTimeoutCountedFromApogee() {
 			FlightStateMachine fsm;
-			uint32_t apogee = launch(fsm, 0) + ms(25000);
+			uint32_t apogee = launch(fsm, 0) + ms(kDefaults.apogee_timeout_ms);
 			fsm.update(apogee, true, true);
 			fsm.update(apogee + ms(10), true, true);
-			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(apogee + ms(29999), true, true).state);
-			const Output out = fsm.update(apogee + ms(30000), true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(apogee + ms(kDefaults.main_timeout_ms - 1), true, true).state);
+			const Output out = fsm.update(apogee + ms(kDefaults.main_timeout_ms), true, true);
 			assertTransition(out, State::Stabilization, State::Descent, Reason::MainTimeout);
 			TEST_ASSERT_TRUE(out.deploy_main);
 		}
@@ -585,18 +589,18 @@ class TestFlightStateMachine {
 
 		static void landedTimeoutCountsFromApogee() {
 			FlightStateMachine fsm;
-			uint32_t t = launch(fsm, 0) + ms(25000);
+			uint32_t t = launch(fsm, 0) + ms(kDefaults.apogee_timeout_ms);
 			fsm.update(t, true, true);
 			fsm.update(t + ms(10), true, true);
-			fsm.update(t + ms(30000), true, true);
-			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t + ms(599999), true, true).state);
-			const Output out = fsm.update(t + ms(600000), true, true);
+			fsm.update(t + ms(kDefaults.main_timeout_ms), true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t + ms(kDefaults.landed_timeout_ms - 1), true, true).state);
+			const Output out = fsm.update(t + ms(kDefaults.landed_timeout_ms), true, true);
 			assertTransition(out, State::Descent, State::Waiting, Reason::LandedTimeout);
 		}
 
 		static void waitingIsFinal() {
 			FlightStateMachine fsm;
-			uint32_t t = reachDescent(fsm, 0) + ms(600000);
+			uint32_t t = reachDescent(fsm, 0) + ms(kDefaults.landed_timeout_ms);
 			TEST_ASSERT_EQUAL_UINT8(State::Waiting, fsm.update(t, true, true).state);
 			fsm.onImu(t + 1, accelG(5.0f));
 			fsm.onBaro(t + 1, atAltitude(100.0f));
@@ -610,8 +614,8 @@ class TestFlightStateMachine {
 			// The launch happens about 2.7 s before the wrap, and the apogee timeout ends after it.
 			uint32_t t = launch(fsm, UINT32_MAX - ms(5000));
 			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(1000), true, true).state);
-			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(24999), true, true).state);
-			TEST_ASSERT_EQUAL_UINT8(State::Apogee, fsm.update(t + ms(25000), true, true).state);
+			TEST_ASSERT_EQUAL_UINT8(State::InFlight, fsm.update(t + ms(kDefaults.apogee_timeout_ms - 1), true, true).state);
+			TEST_ASSERT_EQUAL_UINT8(State::Apogee, fsm.update(t + ms(kDefaults.apogee_timeout_ms), true, true).state);
 		}
 
 		static void reportsAltitudeInCentimeters() {
@@ -677,9 +681,9 @@ class TestFlightStateMachine {
 
 		/// With the IMU alone, runs from launch to the moment the main opens and returns the current time.
 		static uint32_t reachDescentImuOnly(FlightStateMachine& fsm) {
-			uint32_t t = launchImuOnly(fsm) + ms(25000);
+			uint32_t t = launchImuOnly(fsm) + ms(kDefaults.apogee_timeout_ms);
 			fsm.update(t, true, true);
-			t += ms(1000);
+			t += ms(kDefaults.main_delay_ms);
 			fsm.update(t, true, true);
 			TEST_ASSERT_EQUAL_UINT8(State::Descent, fsm.update(t, true, true).state);
 			return t;
@@ -741,11 +745,11 @@ class TestFlightStateMachine {
 
 		static void imuOnlyMainAfterItsDelay() {
 			FlightStateMachine fsm(imuOnly());
-			uint32_t t = launchImuOnly(fsm) + ms(25000);
+			uint32_t t = launchImuOnly(fsm) + ms(kDefaults.apogee_timeout_ms);
 			assertTransition(fsm.update(t, true, true), State::InFlight, State::Apogee, Reason::ApogeeTimeout);
 			const uint32_t apogee_us = t;
-			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(apogee_us + ms(999), true, true).state);
-			const Output out = fsm.update(apogee_us + ms(1000), true, true);
+			TEST_ASSERT_EQUAL_UINT8(State::Stabilization, fsm.update(apogee_us + ms(kDefaults.main_delay_ms - 1), true, true).state);
+			const Output out = fsm.update(apogee_us + ms(kDefaults.main_delay_ms), true, true);
 			assertTransition(out, State::Stabilization, State::Descent, Reason::MainDelay);
 			TEST_ASSERT_TRUE(out.deploy_main);
 		}
@@ -877,6 +881,24 @@ class TestFlightStateMachine {
 			TEST_ASSERT_UINT32_WITHIN(ms(10), launch_us + ms(18000), prepare_us);
 			TEST_ASSERT_UINT32_WITHIN(ms(10), launch_us + ms(20000), drogue_us);
 			TEST_ASSERT_UINT32_WITHIN(ms(10), drogue_us + ms(2000), main_us);
+		}
+
+		static void imuOnlyShakyThrustKeepsIntegrating() {
+			// Like the H68 lighting up with the motor's vibration: 0.3 s swinging between 1.6 and 2.8 g, so half the samples
+			// fall below launch_g, and then 2 s at 2.8 g. That is 3.5 m/s and then 38.8 m/s upwards, and the top comes
+			// 3.96 s after burnout: 6.26 s after the start. Starting over on every dip would lose the first 3.5 m/s.
+			FlightStateMachine fsm(imuOnly());
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+			const uint32_t start = t;
+			uint32_t apogee_us = 0;
+			for (int i = 1; i <= 1000 && apogee_us == 0; i++) {
+				t = start + ms(10 * i);
+				const float g = i <= 30 ? (i % 2 == 0 ? 2.8f : 1.6f) : (i <= 230 ? 2.8f : 0.0f);
+				const Output out = imuStep(fsm, t, accelG(g));
+				if (out.transition && out.to == State::Apogee) apogee_us = t;
+			}
+			TEST_ASSERT_UINT32_WITHIN(ms(100), start + ms(6310), apogee_us);
 		}
 };
 

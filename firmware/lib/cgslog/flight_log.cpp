@@ -201,6 +201,8 @@ void writeFlightConfig(JsonWriter& json, const flight::Config& config) {
 	integerMember(json, "calib_ms", static_cast<int32_t>(config.calib_ms));
 	numberMember(json, "calib_gyro_spread_dps", config.calib_gyro_spread_dps);
 	integerMember(json, "pad_level_ms", static_cast<int32_t>(config.pad_level_ms));
+	numberMember(json, "pad_rest_tolerance_g", config.pad_rest_tolerance_g);
+	integerMember(json, "pad_rest_ms", static_cast<int32_t>(config.pad_rest_ms));
 	json.endObject();
 }
 

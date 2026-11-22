@@ -30,6 +30,7 @@ personalizadas.
 | `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350), con el log por consola; env por defecto |
 | `pico2-sd` | igual que `pico2` | la misma placa, con el log en la microSD: `make flash BOARD=pico2-sd` |
 | `pico2-sd-imu` | igual que `pico2` | como `pico2-sd`, pero vuela solo con la IMU, sin barómetro ([sin barómetro](../docs/state-machine.md#sin-barómetro)): `make flash BOARD=pico2-sd-imu` |
+| `pico2-vuelo` | igual que `pico2` | **la versión de vuelo**: `pico2-sd-imu` con su propio nombre en el log: `make flash BOARD=pico2-vuelo` |
 | `pico2-sd-ensayo` | igual que `pico2` | **ensayo en el banco, nunca para volar**: un tirón con la mano es el despegue, el banco carga a los 18 s, el nicrom 1 se enciende a los 20 s y el 2, 2 s después ([ensayo](../docs/state-machine.md#ensayo-en-el-banco)): `make flash BOARD=pico2-sd-ensayo` |
 | `native` | `native` | tests del código puro en la PC, sin hardware: `make test` |
 | `sim` | `native` | vuelo simulado en la PC, con el controlador y los drivers reales: `make sim` |
@@ -95,17 +96,21 @@ no confundirlo con un vuelo real.
 |---|---|
 | 0 s | Encendido, con el interruptor abierto |
 | 5 s | Se cierra el interruptor de armado |
-| 15 s | Se enciende el motor: 80 N durante 1,8 s |
-| unos 24,7 s | Apogeo, a unos 425 m |
-| unos 25,5 s | El firmware detecta el apogeo y ordena abrir el paracaídas de estabilización. Baja a unos 20 m/s |
-| unos 40 s | A unos 150 m, ordena abrir el principal. Baja a unos 6 m/s |
-| unos 65 s | Aterriza y queda acostado. La simulación termina 20 s después |
+| 15 s | Se enciende el motor: el H68, con su curva de empuje, durante 2,6 s |
+| unos 22,8 s | Apogeo, a unos 210 m |
+| unos 23,5 s | El firmware detecta el apogeo y ordena abrir el paracaídas de estabilización. Baja a unos 13 m/s |
+| unos 28,3 s | A unos 150 m, ordena abrir el principal. Baja a unos 7,8 m/s |
+| unos 47 s | Aterriza y queda acostado. La simulación termina 20 s después |
+
+El cohete es el final, del modelo de OpenRocket del equipo (Modelo LASC v1): motor H68, 2,285 kg al despegar, 180 g de propelente
+y los coeficientes de arrastre del cuerpo y de cada paracaídas. En OpenRocket llega a 211 m a los 7,85 s, y acá a 209,6 m a los
+7,78 s.
 
 Los paracaídas se abren solo si el firmware lo ordena, a través de `IParachuteOutput`: sin la orden, el cohete cae sin frenar. Al
 final, por stderr, sale lo que pasó realmente en el modelo, para compararlo con lo que detectó el firmware. Un test de
 `make test` hace esa comparación ([sim.test.ts](../tools/test/sim.test.ts)).
 
-**Qué no demuestra:** el cohete es inventado y su vuelo es vertical. No modela el filtro del barómetro ni picos de presión,
+**Qué no demuestra:** el vuelo es vertical, y la vibración del motor es inventada. No modela el filtro del barómetro ni picos de presión,
 ni los tiempos reales del bus o de escribir el log, y no reemplaza las pruebas en la placa con los sensores reales.
 
 ## Reglas
