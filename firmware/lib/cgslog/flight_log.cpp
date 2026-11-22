@@ -184,6 +184,7 @@ void writeFlightConfig(JsonWriter& json, const flight::Config& config) {
 	numberMember(json, "launch_alt_m", config.launch_alt_m);
 	integerMember(json, "apogee_lockout_ms", static_cast<int32_t>(config.apogee_lockout_ms));
 	numberMember(json, "confirm_alt_m", config.confirm_alt_m);
+	integerMember(json, "prepare_after_launch_ms", static_cast<int32_t>(config.prepare_after_launch_ms));
 	numberMember(json, "apogee_drop_m", config.apogee_drop_m);
 	integerMember(json, "apogee_samples", static_cast<int32_t>(config.apogee_samples));
 	integerMember(json, "apogee_timeout_ms", static_cast<int32_t>(config.apogee_timeout_ms));

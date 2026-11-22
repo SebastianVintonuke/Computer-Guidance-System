@@ -37,10 +37,27 @@ static constexpr bool kUseBaro = false;
 static constexpr bool kUseBaro = true;
 #endif
 
+#ifdef CGS_BENCH_REHEARSAL
+// Bench rehearsal, never to fly: a pull by hand is the launch and counts as a confirmed flight, the bank charges
+// shortly before the first igniter, and the igniters fire by time. See "Ensayo en el banco" in docs/state-machine.md.
+static constexpr float kRehearsalConfirmAltM = -1000.0f;
+static constexpr uint32_t kRehearsalFlightMs = 20000;
+static constexpr uint32_t kRehearsalChargeLeadMs = 2000;
+static constexpr uint32_t kRehearsalBetweenIgnitersMs = 2000;
+#endif
+
 /// @return The state machine's default settings, with or without the barometer.
 static flight::Config makeFlightConfig() {
 	flight::Config config;
 	config.use_baro = kUseBaro;
+#ifdef CGS_BENCH_REHEARSAL
+	config.confirm_alt_m = kRehearsalConfirmAltM;
+	config.prepare_after_launch_ms = kRehearsalFlightMs - kRehearsalChargeLeadMs;
+	// The apogee timeout comes first: the IMU's apogee needs samples after the lockout.
+	config.apogee_lockout_ms = kRehearsalFlightMs;
+	config.apogee_timeout_ms = kRehearsalFlightMs;
+	config.main_delay_ms = kRehearsalBetweenIgnitersMs;
+#endif
 	return config;
 }
 

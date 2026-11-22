@@ -51,6 +51,8 @@ Command BankSequencer::update(uint32_t now_us, float bank_v) {
 		fired_[channel_] = true;
 		channel_ = -1;
 		step_ = Step::Idle;
+		// Nothing is left to fire, so nobody has to handle a charged bank afterwards.
+		if (allFired()) keep_charged_ = false;
 	}
 
 	Command command;
@@ -64,6 +66,13 @@ bool BankSequencer::fired(int channel) const { return validChannel(channel) && f
 void BankSequencer::enter(Step step, uint32_t now_us) {
 	step_ = step;
 	step_start_us_ = now_us;
+}
+
+bool BankSequencer::allFired() const {
+	for (bool fired : fired_) {
+		if (!fired) return false;
+	}
+	return true;
 }
 
 int BankSequencer::nextChannel() const {

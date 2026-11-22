@@ -88,6 +88,7 @@ ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log gua
 | `launch_g` | umbral de aceleración para detectar el despegue |
 | `launch_ms` | tiempo que se tiene que sostener |
 | `launch_alt_m` | respaldo barométrico del despegue |
+| `prepare_after_launch_ms` | tiempo mínimo desde el despegue hasta que las salidas que disparan se preparan, por ejemplo cargando el banco |
 | `confirm_alt_m` | altura que el cohete tiene que alcanzar antes de que pase `apogee_lockout_ms` para confirmar el vuelo |
 | `apogee_lockout_ms` | sin detección de apogeo después del despegue |
 | `apogee_drop_m` | caída respecto de la altura máxima |
@@ -187,7 +188,8 @@ sección `firing` de [constants.jsonc](../shared/constants.jsonc).
 
 **Cuándo se carga:**
 
-- **Al [confirmar el vuelo](#confirmación-del-vuelo)**, no antes. En la rampa el banco está vacío: un golpe, un error o una falla de
+- **Al [confirmar el vuelo](#confirmación-del-vuelo)**, no antes, y cuando pasaron al menos `prepare_after_launch_ms` desde el
+  despegue (0 en vuelo, así que carga al confirmar). En la rampa el banco está vacío: un golpe, un error o una falla de
   software no tienen con qué encender nada. La confirmación llega unos 0,6 s después del despegue, y el banco llega a 8,8 V en 0,25 s,
   así que está listo segundos antes del apogeo.
 - **Se mantiene cargado hasta el apogeo.** La batería de 9 V compensa lo que pierden los capacitores (unos 0,1 V/s).
@@ -209,7 +211,26 @@ sección `firing` de [constants.jsonc](../shared/constants.jsonc).
 - **Si el principal se pide durante el pulso del drogue, espera** al final del pulso y a la recarga. En la versión sin barómetro sale
   1,3 s a 1,5 s después del drogue, aunque `main_delay_ms` sea 1 s.
 
+- **Después del último nicrom deja de cargar,** para que nadie tenga que manipular un banco cargado al recuperar el cohete.
+
 `GpioParachuteOutput`, que pone un pin en alto sin cargar nada, sigue disponible para un LED en una protoboard.
+
+### Ensayo en el banco
+
+El env `pico2-sd-ensayo` sirve para probar en la mesa todo el camino hasta los nicrom: el plug, la calibración, la detección del
+despegue, la carga del banco y los dos disparos. **Nunca para volar.** Es la versión sin barómetro con tres cambios en `main.cpp`:
+
+| Qué | Vuelo | Ensayo |
+|---|---|---|
+| Confirmación del vuelo | subir `confirm_alt_m` (10 m) | inmediata: un tirón con la mano alcanza |
+| Carga del banco | al confirmar el vuelo | a los **18 s** del despegue, 2 s antes del nicrom 1 (`prepare_after_launch_ms`) |
+| Drogue (nicrom 1) | apogeo por la IMU | **20 s** después del despegue (`APOGEE_TIMEOUT`) |
+| Principal (nicrom 2) | `main_delay_ms` después del apogeo | **2 s** después del nicrom 1 |
+
+El log dice `"target":"pico2-ensayo"` en su header, para no confundirlo con un vuelo.
+
+**Ojo:** una vez armada, cualquier tirón o golpe de más de `launch_g` durante `launch_ms` arranca la cuenta, y el plug ya no la frena.
+Para abortar, desconectar la batería de 9 V: el firmware espera la carga 2 s y pulsa igual, pero con el banco vacío no pasa nada.
 
 ## Sin barómetro
 

@@ -56,6 +56,7 @@ struct Config {
 		float launch_alt_m = constants::flight::kLaunchAltM;
 		uint32_t apogee_lockout_ms = constants::flight::kApogeeLockoutMs;
 		float confirm_alt_m = constants::flight::kConfirmAltM;
+		uint32_t prepare_after_launch_ms = constants::flight::kPrepareAfterLaunchMs;
 		float apogee_drop_m = constants::flight::kApogeeDropM;
 		uint32_t apogee_samples = constants::flight::kApogeeSamples;
 		uint32_t apogee_timeout_ms = constants::flight::kApogeeTimeoutMs;
@@ -87,8 +88,9 @@ struct Output {
 		State to = State::PoweredOn;
 		Reason reason = Reason::Boot;
 
-		/// True once per flight, when the launch is confirmed: the outputs that fire may get ready.
-		bool flight_confirmed = false;
+		/// True once per flight, when the outputs that fire must get ready: the flight is confirmed and
+		/// prepare_after_launch_ms passed since the launch.
+		bool prepare_outputs = false;
 		/// True once per flight, when the parachute that stabilizes the rocket must open: at the apogee.
 		bool deploy_drogue = false;
 		/// True once per flight, when the parachute for the descent must open.
@@ -255,6 +257,7 @@ class FlightStateMachine {
 		bool launch_by_accel_ = false;
 		bool launch_by_baro_ = false;
 		bool flight_confirmed_ = false;
+		bool outputs_prepared_ = false;
 
 		bool apogee_tracking_ = false;
 		float apogee_max_m_ = 0.0f;

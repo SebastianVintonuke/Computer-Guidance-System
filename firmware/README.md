@@ -30,6 +30,7 @@ personalizadas.
 | `pico2` | fork `maxgerhardt/platform-raspberrypi`, placa `rpipico2`, core `arduino-pico` | Pi Pico 2 (RP2350), con el log por consola; env por defecto |
 | `pico2-sd` | igual que `pico2` | la misma placa, con el log en la microSD: `make flash BOARD=pico2-sd` |
 | `pico2-sd-imu` | igual que `pico2` | como `pico2-sd`, pero vuela solo con la IMU, sin barómetro ([sin barómetro](../docs/state-machine.md#sin-barómetro)): `make flash BOARD=pico2-sd-imu` |
+| `pico2-sd-ensayo` | igual que `pico2` | **ensayo en el banco, nunca para volar**: un tirón con la mano es el despegue, el banco carga a los 18 s, el nicrom 1 se enciende a los 20 s y el 2, 2 s después ([ensayo](../docs/state-machine.md#ensayo-en-el-banco)): `make flash BOARD=pico2-sd-ensayo` |
 | `native` | `native` | tests del código puro en la PC, sin hardware: `make test` |
 | `sim` | `native` | vuelo simulado en la PC, con el controlador y los drivers reales: `make sim` |
 | `sim-imu` | `native` | el mismo vuelo simulado, solo con la IMU: `pio run -d firmware -e sim-imu` y después `firmware/.pio/build/sim-imu/program \| cgs decode -` |

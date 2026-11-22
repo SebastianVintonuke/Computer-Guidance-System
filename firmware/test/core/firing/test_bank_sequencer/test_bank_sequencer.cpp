@@ -27,6 +27,7 @@ class TestBankSequencer {
 			RUN_TEST(bothAtOnceFireDrogueFirst);
 			RUN_TEST(eachChannelFiresOnce);
 			RUN_TEST(neverChargeAndGateTogether);
+			RUN_TEST(stopsChargingAfterTheLastFiring);
 			RUN_TEST(finishStopsChargingAndDropsPending);
 			RUN_TEST(finishLetsAPulseEnd);
 			RUN_TEST(ignoresUnknownChannels);
@@ -202,6 +203,17 @@ class TestBankSequencer {
 			bank.update(start, kFullV);
 			TEST_ASSERT_FALSE(bank.update(start + ms(49), kFullV).gate[0]);
 			TEST_ASSERT_TRUE(bank.update(start + ms(50), kFullV).gate[0]);
+		}
+
+		static void stopsChargingAfterTheLastFiring() {
+			BankSequencer bank;
+			bank.prepare();
+			bank.request(0);
+			bank.request(1);
+			uint32_t t = 0;
+			while (!bank.fired(1) && t < 10000) bank.update(ms(t++), kFullV);
+			TEST_ASSERT_TRUE(bank.fired(1));
+			for (; t < 20000; t += 10) assertOff(bank.update(ms(t), kEmptyV));
 		}
 };
 

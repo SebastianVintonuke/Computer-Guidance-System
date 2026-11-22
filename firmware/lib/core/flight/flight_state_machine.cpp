@@ -150,10 +150,12 @@ Output FlightStateMachine::update(uint32_t t_us, bool arm_closed, bool self_test
 				if (launch_by_accel_) {
 					phase_start_us_ = t_us;
 					flight_confirmed_ = false;
+					outputs_prepared_ = false;
 					transitionTo(State::InFlight, Reason::LaunchAccel, out);
 				} else if (launch_by_baro_) {
 					phase_start_us_ = t_us;
 					flight_confirmed_ = false;
+					outputs_prepared_ = false;
 					transitionTo(State::InFlight, Reason::LaunchBaro, out);
 				} else if (!switch_closed_) {
 					has_p0_ = false;
@@ -294,9 +296,10 @@ void FlightStateMachine::transitionTo(State to, Reason reason, Output& out) {
 bool FlightStateMachine::confirmFlight(uint32_t t_us, Output& out) {
 	// Either height is enough, so that one sensor failing cannot hold back a real flight.
 	const bool baro_high = config_.use_baro && has_p0_ && altitude_m_ >= config_.confirm_alt_m;
-	if (!flight_confirmed_ && (baro_high || inertial_.heightM() >= config_.confirm_alt_m)) {
-		flight_confirmed_ = true;
-		out.flight_confirmed = true;
+	if (baro_high || inertial_.heightM() >= config_.confirm_alt_m) flight_confirmed_ = true;
+	if (flight_confirmed_ && !outputs_prepared_ && hasElapsed(t_us, phase_start_us_, config_.prepare_after_launch_ms)) {
+		outputs_prepared_ = true;
+		out.prepare_outputs = true;
 	}
 	if (flight_confirmed_ || !hasElapsed(t_us, phase_start_us_, config_.apogee_lockout_ms)) return true;
 

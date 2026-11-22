@@ -67,7 +67,10 @@ class TestFlightStateMachine {
 			RUN_TEST(launchWithoutClimbGoesBackToArmed);
 			RUN_TEST(launchNotConfirmedThenSwitchDisarms);
 			RUN_TEST(inertialHeightAloneConfirms);
-			RUN_TEST(confirmationIsReportedOnce);
+			RUN_TEST(outputsArePreparedOnceOnConfirmation);
+			RUN_TEST(outputsWaitForPrepareAfterLaunch);
+			RUN_TEST(notConfirmedNeverPrepares);
+			RUN_TEST(benchRehearsalFiresByTime);
 			RUN_TEST(imuOnlyHandMotionIsNotAFlight);
 			RUN_TEST(imuOnlyArmsWithoutBarometer);
 			RUN_TEST(imuOnlyIgnoresBarometer);
@@ -818,15 +821,62 @@ class TestFlightStateMachine {
 			TEST_ASSERT_EQUAL_UINT8(State::Armed, fsm.update(t, true, true).state);
 		}
 
-		static void confirmationIsReportedOnce() {
+		static void outputsArePreparedOnceOnConfirmation() {
 			FlightStateMachine fsm;
 			uint32_t t = launchUnconfirmed(fsm, 0);
-			TEST_ASSERT_FALSE(fsm.update(t, true, true).flight_confirmed);
+			TEST_ASSERT_FALSE(fsm.update(t, true, true).prepare_outputs);
 			fsm.onBaro(t + ms(500), atAltitude(20.0f));
 			const Output confirmed = fsm.update(t + ms(500), true, true);
-			TEST_ASSERT_TRUE(confirmed.flight_confirmed);
+			TEST_ASSERT_TRUE(confirmed.prepare_outputs);
 			TEST_ASSERT_FALSE(confirmed.transition);
-			for (uint32_t s = 1; s < 30; s++) TEST_ASSERT_FALSE(fsm.update(t + ms(500 + 1000 * s), true, true).flight_confirmed);
+			for (uint32_t s = 1; s < 30; s++) TEST_ASSERT_FALSE(fsm.update(t + ms(500 + 1000 * s), true, true).prepare_outputs);
+		}
+
+		static void outputsWaitForPrepareAfterLaunch() {
+			flight::Config config;
+			config.prepare_after_launch_ms = 5000;
+			FlightStateMachine fsm(config);
+			uint32_t t = launch(fsm, 0);
+			for (uint32_t step = 1; step < 50; step++) TEST_ASSERT_FALSE(fsm.update(t + ms(100 * step), true, true).prepare_outputs);
+			TEST_ASSERT_TRUE(fsm.update(t + ms(5000), true, true).prepare_outputs);
+		}
+
+		static void notConfirmedNeverPrepares() {
+			FlightStateMachine fsm;
+			uint32_t t = launchUnconfirmed(fsm, 0);
+			for (uint32_t step = 1; step < 600; step++) TEST_ASSERT_FALSE(fsm.update(t + ms(100 * step), true, true).prepare_outputs);
+		}
+
+		static void benchRehearsalFiresByTime() {
+			// The settings of the pico2-sd-ensayo env, in targets/pico2/main.cpp.
+			flight::Config config = imuOnly();
+			config.confirm_alt_m = -1000.0f;
+			config.prepare_after_launch_ms = 18000;
+			config.apogee_lockout_ms = 20000;
+			config.apogee_timeout_ms = 20000;
+			config.main_delay_ms = 2000;
+			FlightStateMachine fsm(config);
+			uint32_t t = arm(fsm, 0);
+			for (int i = 0; i < 50; i++) imuStep(fsm, t += ms(10), accelG(1.0f));
+
+			// A pull by hand, as in the test on the board, and then the board lies still.
+			uint32_t launch_us = 0, prepare_us = 0, drogue_us = 0, main_us = 0;
+			for (int i = 1; i <= 3000; i++) {
+				const float g = i <= 15 ? 6.0f : (i <= 90 ? 0.0f : 1.0f);
+				const Output out = imuStep(fsm, t += ms(10), accelG(g));
+				if (out.transition && out.to == State::InFlight) launch_us = t;
+				if (out.prepare_outputs) prepare_us = t;
+				if (out.deploy_drogue) {
+					TEST_ASSERT_EQUAL_UINT8(Reason::ApogeeTimeout, out.reason);
+					drogue_us = t;
+				}
+				if (out.deploy_main) main_us = t;
+			}
+			TEST_ASSERT_NOT_EQUAL_UINT32(0, launch_us);
+			// The bank starts charging 2 s before the first igniter.
+			TEST_ASSERT_UINT32_WITHIN(ms(10), launch_us + ms(18000), prepare_us);
+			TEST_ASSERT_UINT32_WITHIN(ms(10), launch_us + ms(20000), drogue_us);
+			TEST_ASSERT_UINT32_WITHIN(ms(10), drogue_us + ms(2000), main_us);
 		}
 };
 

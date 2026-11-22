@@ -50,6 +50,9 @@
 		"apogee_lockout_ms": { "type": "uint32_t", "value": 3000 },
 		// Height the rocket must reach before apogee_lockout_ms ends, or the launch was not a flight.
 		"confirm_alt_m": { "type": "float", "value": 10.0 },
+		// Least time from launch until the outputs that fire get ready, such as charging the bank. 0: as soon as the
+		// flight is confirmed.
+		"prepare_after_launch_ms": { "type": "uint32_t", "value": 0 },
 		"apogee_drop_m": { "type": "float", "value": 2.0 },
 		"apogee_samples": { "type": "uint32_t", "value": 5 },
 		"apogee_timeout_ms": { "type": "uint32_t", "value": 25000 },

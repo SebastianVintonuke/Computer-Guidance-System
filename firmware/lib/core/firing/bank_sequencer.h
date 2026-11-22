@@ -39,7 +39,7 @@ class BankSequencer {
 		/// @param config Thresholds and times to use.
 		explicit BankSequencer(const Config& config = {}) : config_(config) {}
 
-		/// The flight is confirmed: from now on the bank stays charged between firings.
+		/// The flight is confirmed: from now on the bank stays charged between firings, until the last one.
 		void prepare();
 
 		/// Asks for one igniter to fire. It waits behind the one firing, if any. Only the first call per channel counts.
@@ -69,6 +69,9 @@ class BankSequencer {
 		/// @param step Step to move to.
 		/// @param now_us Current time.
 		void enter(Step step, uint32_t now_us);
+
+		/// @return true if every igniter already fired.
+		bool allFired() const;
 
 		/// @return The next channel to fire, or -1 if none is waiting.
 		int nextChannel() const;
