@@ -1,62 +1,62 @@
 # Computer-Guidance-System
 
-Computadora de vuelo y sistema de guiado para un cohete, junto con las herramientas para analizar, simular y
-visualizar sus vuelos a partir de los logs.
+Flight computer and guidance system for a rocket, together with the tools to analyze, simulate and visualize its
+flights from the logs.
 
-## Sistemas
+## Systems
 
-| Sistema | Carpeta | Estado |
+| System | Folder | Status |
 |---|---|---|
-| Firmware de vuelo (C++ / PlatformIO): máquina de estados, sensores, disparo, log | [firmware/](firmware/) | Voló el 2026-11-22 en la placa Argentum, solo con la IMU |
-| Formato de log: el contrato que une a todos los sistemas | [log-format/](log-format/) | Spec v1 en uso |
-| Herramientas de PC (TypeScript): decoder de logs | [tools/](tools/) | El decoder funciona |
-| Hardware: componentes y conexiones | [hardware/](hardware/) | Placa Argentum, grabada y probada |
-| Visor web (Svelte y Three.js) | [viewer/](viewer/) | Abre un log, lo reconstruye en 3D y lo reproduce |
-| Simulador de replay | — | Etapa futura |
+| Flight firmware (C++ / PlatformIO): state machine, sensors, firing, log | [firmware/](firmware/) | Flew on 2026-11-22 on the Argentum board, with the IMU alone |
+| Log format: the contract that ties all the systems together | [log-format/](log-format/) | Spec v1 in use |
+| PC tools (TypeScript): log decoder | [tools/](tools/) | The decoder works |
+| Hardware: components and wiring | [hardware/](hardware/) | Argentum board, etched and tested |
+| Web viewer (Svelte and Three.js) | [viewer/](viewer/) | Opens a log, rebuilds it in 3D and plays it back |
+| Replay simulator | — | Future stage |
 
-## Etapa actual
+## Current stage
 
-**Etapa 1:** formato de log y sistema inicial en una Raspberry Pi Pico 2. El primer vuelo fue el 2026-11-22: el
-firmware detectó el despegue y el apogeo, y dio las órdenes de disparo, pero ningún paracaídas abrió. Ver el
-[informe del vuelo](docs/vuelos/README.md) y el [roadmap](docs/roadmap.md), con lo que falta antes del próximo.
+**Stage 1:** log format and initial system on a Raspberry Pi Pico 2. The first flight was on 2026-11-22: the firmware
+detected the launch and the apogee, and gave the firing orders, but no parachute opened. See the
+[flight report](docs/flights/README.md) and the [roadmap](docs/roadmap.md), with what is missing before the next one.
 
-## Compilar y cargar
+## Build and flash
 
-Requiere [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html) y Node 24 o más nuevo. Con
-la placa conectada por USB:
+Requires [PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/index.html) and Node 24 or newer. With
+the board connected over USB:
 
 ```bash
-make dev                      # compila, carga y muestra el log de la placa, por consola
-make flash BOARD=pico2-vuelo  # carga la versión de vuelo, que guarda el log en la microSD
-make sim                      # simula un vuelo en la PC, sin placa, y muestra su log
-make viewer                   # abre el visor web
-make help                     # el resto de los comandos
+make dev                       # builds, flashes and shows the board's log, over the console
+make flash BOARD=pico2-flight  # flashes the flight version, which stores the log on the microSD card
+make sim                       # simulates a flight on the PC, without a board, and shows its log
+make viewer                    # opens the web viewer
+make help                      # the rest of the commands
 ```
 
-Las versiones del firmware están en [firmware/](firmware/README.md#envs).
+The firmware versions are listed in [firmware/](firmware/README.md#envs).
 
-## Documentación
+## Documentation
 
-- [Arquitectura](docs/architecture.md): cómo se separa la lógica de vuelo del hardware.
-- [Máquina de estados](docs/state-machine.md): estados, transiciones, parámetros, armado y disparo.
-- [Formato de log](log-format/SPEC.md): especificación v1.
-- [Roadmap](docs/roadmap.md): pasos de la etapa 1 y etapas futuras.
-- [Vuelos](docs/vuelos/README.md): logs e informes de cada vuelo.
-- [Decisiones de diseño (ADR)](docs/adr/README.md)
+- [Architecture](docs/architecture.md): how the flight logic is kept apart from the hardware.
+- [State machine](docs/state-machine.md): states, transitions, parameters, arming and firing.
+- [Log format](log-format/SPEC.md): specification v1.
+- [Roadmap](docs/roadmap.md): stage 1 steps and future stages.
+- [Flights](docs/flights/README.md): logs and reports of each flight.
+- [Design decisions (ADR)](docs/adr/README.md)
 
-## Mapa del repositorio
+## Repository map
 
 ```
-├── docs/          arquitectura, máquina de estados, roadmap, ADRs
-│   └── vuelos/    log e informe de cada vuelo
-├── log-format/    spec del log, convertidores por sensor, fixtures
-├── firmware/      proyecto PlatformIO: core puro, puertos, drivers, targets
-├── tools/         herramientas TypeScript
-├── viewer/        visor web de vuelos
-├── shared/        constantes compartidas entre sistemas
-└── hardware/      componentes, conexiones, esquemáticos
+├── docs/          architecture, state machine, roadmap, ADRs
+│   └── flights/   log and report of each flight
+├── log-format/    log spec, per-sensor converters, fixtures
+├── firmware/      PlatformIO project: pure core, ports, drivers, targets
+├── tools/         TypeScript tools
+├── viewer/        flight web viewer
+├── shared/        constants shared across systems
+└── hardware/      components, wiring, schematics
 ```
 
-## Licencia
+## License
 
 [MIT](LICENSE)

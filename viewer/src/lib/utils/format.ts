@@ -1,6 +1,6 @@
-/** Writes a number with a decimal comma */
+/** Writes a number with a decimal point */
 export function formatNumber(value: number, decimals: number): string {
-	return value.toFixed(decimals).replace('.', ',');
+	return value.toFixed(decimals);
 }
 
 /** Writes a time of the log in seconds, with its unit */

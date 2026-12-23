@@ -31,7 +31,7 @@
 			fileError = '';
 		} catch (cause) {
 			const reason = cause instanceof Error ? cause.message : String(cause);
-			fileError = `No se pudo leer ${file.name}: ${reason}`;
+			fileError = `Could not read ${file.name}: ${reason}`;
 		}
 	}
 

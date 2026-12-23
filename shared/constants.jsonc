@@ -1,4 +1,4 @@
-// The single source of the project's shared constants. See docs/adr/0008-una-sola-fuente-para-las-constantes.md
+// The single source of the project's shared constants. See docs/adr/0008-single-source-for-constants.md
 //
 // After editing it, regenerate with: python3 shared/generate_constants.py
 // Compiling the firmware also does it, and make test fails if the TypeScript copy is stale.

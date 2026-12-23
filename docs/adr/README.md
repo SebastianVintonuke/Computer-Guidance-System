@@ -1,37 +1,37 @@
 # Architecture Decision Records
 
-Un ADR registra una decisión de diseño importante: el contexto, qué se decidió y qué consecuencias tiene. No se
-editan una vez aceptados. Si una decisión cambia, se escribe un ADR nuevo que reemplaza al anterior.
+An ADR records an important design decision: its context, what was decided and what follows from it. ADRs are not
+edited once accepted. If a decision changes, a new ADR is written that supersedes the old one.
 
-## Índice
+## Index
 
-| # | Decisión | Estado |
+| # | Decision | Status |
 |---|---|---|
-| [0001](0001-monorepo.md) | Monorepo con una carpeta por sistema | Aceptado |
-| [0002](0002-stack-cpp-platformio-y-typescript.md) | Firmware en C++/PlatformIO, herramientas en TypeScript | Aceptado |
-| [0003](0003-log-binario-autodescriptivo-con-datos-crudos.md) | Log binario autodescriptivo con datos crudos | Aceptado |
-| [0004](0004-compilar-y-cargar-con-platformio-cli-y-make.md) | Compilar y cargar con PlatformIO por línea de comandos y Make | Aceptado |
-| [0005](0005-pico-2-reemplaza-al-nano.md) | La Pi Pico 2 reemplaza al Arduino Nano como primera placa | Aceptado |
-| [0006](0006-microsd-para-el-log-y-no-flash-interna.md) | El log va en una microSD y se descarta la flash interna | Aceptado |
-| [0007](0007-eje-z-del-cuerpo-hacia-la-nariz.md) | El eje z del cuerpo apunta a la nariz | Aceptado |
-| [0008](0008-una-sola-fuente-para-las-constantes.md) | Una sola fuente para las constantes | Aceptado |
-| [0009](0009-logs-de-versiones-viejas-con-advertencia.md) | Los logs de versiones viejas se abren con una advertencia | Aceptado |
-| [0010](0010-la-sd-se-escribe-desde-el-segundo-nucleo.md) | La microSD se escribe desde el segundo núcleo | Aceptado |
+| [0001](0001-monorepo.md) | Monorepo with one folder per system | Accepted |
+| [0002](0002-cpp-platformio-and-typescript-stack.md) | Firmware in C++/PlatformIO, tools in TypeScript | Accepted |
+| [0003](0003-self-describing-binary-log-with-raw-data.md) | Self-describing binary log with raw data | Accepted |
+| [0004](0004-build-and-flash-with-platformio-cli-and-make.md) | Build and flash with the PlatformIO command line and Make | Accepted |
+| [0005](0005-pico-2-replaces-the-nano.md) | The Pi Pico 2 replaces the Arduino Nano as the first board | Accepted |
+| [0006](0006-microsd-for-the-log-not-internal-flash.md) | The log goes on a microSD card, and the internal flash is dropped | Accepted |
+| [0007](0007-body-z-axis-toward-the-nose.md) | The body z axis points to the nose | Accepted |
+| [0008](0008-single-source-for-constants.md) | A single source for constants | Accepted |
+| [0009](0009-older-log-versions-with-a-warning.md) | Logs from older versions open with a warning | Accepted |
+| [0010](0010-the-sd-card-is-written-from-the-second-core.md) | The microSD card is written from the second core | Accepted |
 
-## Plantilla
+## Template
 
 ```markdown
-# NNNN — Título
+# NNNN — Title
 
-- Estado: Propuesto | Aceptado | Reemplazado por NNNN
-- Fecha: AAAA-MM-DD
+- Status: Proposed | Accepted | Superseded by NNNN
+- Date: YYYY-MM-DD
 
-## Contexto
-Qué problema hay y qué restricciones existen.
+## Context
+What the problem is and what constraints exist.
 
-## Decisión
-Qué se decidió.
+## Decision
+What was decided.
 
-## Consecuencias
-Qué se gana, qué se pierde y qué queda pendiente.
+## Consequences
+What is gained, what is lost and what is left pending.
 ```

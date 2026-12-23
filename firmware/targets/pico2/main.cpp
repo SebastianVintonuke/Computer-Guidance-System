@@ -29,8 +29,8 @@ static QueuedLogSink log_sink(card, log_queue);
 #else
 static SerialLogSink log_sink(Serial, kConsoleTimeoutMs);
 #endif
-// Whether the flight decisions use the barometer. The pico2-sd-imu env flies with the IMU alone: see "Sin barometro" in
-// docs/state-machine.md.
+// Whether the flight decisions use the barometer. The pico2-sd-imu env flies with the IMU alone: see
+// "Without a barometer" in docs/state-machine.md.
 #ifdef CGS_IMU_ONLY
 static constexpr bool kUseBaro = false;
 #else
@@ -39,7 +39,8 @@ static constexpr bool kUseBaro = true;
 
 #ifdef CGS_BENCH_REHEARSAL
 // Bench rehearsal, never to fly: a pull by hand is the launch and counts as a confirmed flight, the bank charges
-// shortly before the first igniter, and the igniters fire by time. See "Ensayo en el banco" in docs/state-machine.md.
+// shortly before the first igniter, and the igniters fire by time. See "Bench rehearsal" in
+// docs/state-machine.md.
 static constexpr float kRehearsalConfirmAltM = -1000.0f;
 static constexpr uint32_t kRehearsalFlightMs = 20000;
 static constexpr uint32_t kRehearsalChargeLeadMs = 2000;
@@ -65,8 +66,8 @@ static flight::Config makeFlightConfig() {
 // GpioArmInput instead.
 static GpioPlugArmInput arm_input(kArmSwitchPin);
 // What opens each parachute: the igniters on the Argentum board's capacitor bank, which also light the phase LEDs.
-// The bank only charges once the flight is confirmed. Before connecting a charge, see "Antes de conectar un
-// paracaídas" in docs/state-machine.md. With a LED on a bare pin instead, use GpioParachuteOutput.
+// The bank only charges once the flight is confirmed. Before connecting a charge, see "Before connecting a
+// parachute" in docs/state-machine.md. With a LED on a bare pin instead, use GpioParachuteOutput.
 static CapacitorBank bank(kBankChargePin, kBankVoltagePin, kBankDivider, kDrogueGatePin, kMainGatePin);
 static BankParachuteOutput drogue(bank, 0);
 static BankParachuteOutput main_parachute(bank, 1);

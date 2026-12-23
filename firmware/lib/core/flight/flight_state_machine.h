@@ -45,7 +45,7 @@ constexpr int kReasonCount = static_cast<int>(Reason::LaunchNotConfirmed) + 1;
 
 /// Thresholds and times. Field names are the ones in the log's "flight_config".
 struct Config {
-		/// false to fly with the IMU alone: see "Sin barometro" in docs/state-machine.md.
+		/// false to fly with the IMU alone: see "Without a barometer" in docs/state-machine.md.
 		bool use_baro = true;
 		uint32_t arm_debounce_ms = constants::flight::kArmDebounceMs;
 		uint32_t calib_ms = constants::flight::kCalibMs;

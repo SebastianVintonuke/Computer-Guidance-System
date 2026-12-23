@@ -1,26 +1,25 @@
-# Arquitectura
+# Architecture
 
-Objetivo: que la lógica de vuelo **no dependa del hardware**. El mismo código tiene que correr en la Pi Pico 2,
-en otra placa como un ESP32, en los tests de la PC y, más adelante, en un simulador que reproduce vuelos
-desde un log.
+Goal: the flight logic **must not depend on the hardware**. The same code has to run on the Pi Pico 2, on another
+board such as an ESP32, in the PC tests and, later, in a simulator that replays flights from a log.
 
-## Capas del firmware
+## Firmware layers
 
 ```mermaid
 flowchart LR
-    subgraph HW["Hardware (solo en targets reales)"]
+    subgraph HW["Hardware (real targets only)"]
         MPU[MPU6500 / MPU6050]
         BMP[BMP280]
         SD[microSD]
-        CON[Consola USB]
-        SW[Plug de armado / zumbador / LED]
-        BANK[Banco de capacitores / nicrom]
+        CON[USB console]
+        SW[Arm plug / buzzer / LED]
+        BANK[Capacitor bank / nichrome]
     end
 
-    subgraph DRV["drivers/ — I/O, depende de Arduino"]
+    subgraph DRV["drivers/ — I/O, depends on Arduino"]
         DMPU[mpu6050]
         DBMP[bmp280]
-        DSD["sd_log_sink (en targets/pico2)"]
+        DSD["sd_log_sink (in targets/pico2)"]
         DCON[serial_log_sink]
         DARM[gpio_plug_arm_input]
         DBANK["capacitor_bank + bank_parachute_output"]
@@ -36,13 +35,13 @@ flowchart LR
         IIndicator
     end
 
-    subgraph CORE["core/ — puro, sin Arduino"]
-        MODEL["sensors/: modelos crudo → SI"]
-        FSM["flight/: máquina de estados, altura barométrica e inercial"]
-        FIRE["firing/: secuencia de disparo del banco"]
+    subgraph CORE["core/ — pure, no Arduino"]
+        MODEL["sensors/: raw → SI models"]
+        FSM["flight/: state machine, barometric and inertial altitude"]
+        FIRE["firing/: the bank's firing sequence"]
     end
 
-    LOG["cgslog/ — writer del formato"]
+    LOG["cgslog/ — format writer"]
     TGT["targets/pico2 — main.cpp"]
 
     MPU --- DMPU
@@ -51,14 +50,14 @@ flowchart LR
     CON --- DCON
     SW --- DARM
     BANK --- DBANK
-    DMPU -. implementa .-> IImu
-    DBMP -. implementa .-> IBarometer
-    DSD -. implementa .-> ILogSink
-    DCON -. implementa .-> ILogSink
-    DARM -. implementa .-> IArmInput
-    DBANK -. implementa .-> IParachuteOutput
+    DMPU -. implements .-> IImu
+    DBMP -. implements .-> IBarometer
+    DSD -. implements .-> ILogSink
+    DCON -. implements .-> ILogSink
+    DARM -. implements .-> IArmInput
+    DBANK -. implements .-> IParachuteOutput
     DBANK --> FIRE
-    TGT -. implementa .-> IMainController
+    TGT -. implements .-> IMainController
     TGT --> PORTS
     TGT --> CORE
     TGT --> LOG
@@ -66,127 +65,129 @@ flowchart LR
     MODEL --> FSM
 ```
 
-| Carpeta | Qué contiene | Puede depender de |
+| Folder | What it holds | May depend on |
 |---|---|---|
-| `firmware/lib/core/` | **Modelos de sensor** (crudo → SI, puros), **lógica de vuelo** (máquina de estados, altura barométrica e inercial, detectores) y **secuencia de disparo** del banco | nada: solo `<stdint.h>` y `<math.h>` |
-| `firmware/lib/ports/` | Interfaces: `IMainController`, `IImu`, `IBarometer`, `ILogSink`, `IArmInput`, `IParachuteOutput`, `IIndicator` | `core` (tipos de muestra) |
-| `firmware/lib/cgslog/` | Writer del [formato de log](../log-format/SPEC.md): header, registros, CRC. `FlightLog` declara los streams de la etapa 1 | `ports` (`ILogSink`), `core` (tipos y configuración) |
-| `firmware/lib/drivers/` | Adaptadores reales: hablan I2C/SPI y entregan datos crudos, leen el plug de armado, cargan el banco y encienden los nicrom | `ports`, `core`, Arduino, Wire, SdFat |
-| `firmware/targets/<placa>/` | Composition root: su implementación de `IMainController` crea los drivers, los conecta y corre el loop | todo |
-| `shared/` | [Constantes](../shared/constants.jsonc) compartidas, de donde se generan las copias para C++ y TypeScript | nada |
-| `firmware/test/` | Tests nativos de `core` y `cgslog`, con fakes de los puertos | `core`, `cgslog`, `ports` |
+| `firmware/lib/core/` | **Sensor models** (raw → SI, pure), **flight logic** (state machine, barometric and inertial altitude, detectors) and the bank's **firing sequence** | nothing: only `<stdint.h>` and `<math.h>` |
+| `firmware/lib/ports/` | Interfaces: `IMainController`, `IImu`, `IBarometer`, `ILogSink`, `IArmInput`, `IParachuteOutput`, `IIndicator` | `core` (sample types) |
+| `firmware/lib/cgslog/` | Writer of the [log format](../log-format/SPEC.md): header, records, CRC. `FlightLog` declares the stage 1 streams | `ports` (`ILogSink`), `core` (types and configuration) |
+| `firmware/lib/drivers/` | Real adapters: they talk I2C/SPI and deliver raw data, read the arm plug, charge the bank and light the nichrome | `ports`, `core`, Arduino, Wire, SdFat |
+| `firmware/targets/<board>/` | Composition root: its implementation of `IMainController` creates the drivers, wires them up and runs the loop | everything |
+| `shared/` | Shared [constants](../shared/constants.jsonc), from which the C++ and TypeScript copies are generated | nothing |
+| `firmware/test/` | Native tests of `core` and `cgslog`, with fakes of the ports | `core`, `cgslog`, `ports` |
 
-**Regla de oro:** `core`, `ports` y `cgslog` nunca incluyen `Arduino.h`. Por eso compilan en el env `native`
-de PlatformIO y se testean en la PC. Si alguno deja de compilar en `native`, es que se metió una dependencia
-de hardware.
+**Golden rule:** `core`, `ports` and `cgslog` never include `Arduino.h`. That is why they build in PlatformIO's
+`native` env and are tested on the PC. If one of them stops building in `native`, a hardware dependency got in.
 
-## Driver vs. modelo de sensor
+## Driver vs. sensor model
 
-Cada sensor se divide en dos partes:
+Each sensor is split in two:
 
-- **Driver** (`drivers/`): solo I/O. Configura el chip, lee los registros y entrega **cuentas crudas**. También
-  expone lo que el header del log necesita declarar: dirección, configuración y calibración de fábrica.
-- **Modelo** (`core/sensors/`): funciones puras que decodifican los bytes de los registros y convierten crudo → SI,
-  a partir de la configuración y la calibración.
+- **Driver** (`drivers/`): I/O only. It configures the chip, reads the registers and delivers **raw counts**. It also
+  exposes what the log header needs to declare: address, configuration and factory calibration.
+- **Model** (`core/sensors/`): pure functions that decode the register bytes and convert raw → SI, from the
+  configuration and the calibration.
 
-La máquina de estados solo recibe unidades SI y no sabe qué modelo de sensor hay. Esta división permite
-reproducir vuelos: en un replay, los crudos salen del log en lugar del driver, y la conversión y la lógica son
-exactamente las mismas que en vuelo.
+The state machine only receives SI units and does not know which sensor model is there. This split makes replaying
+flights possible: in a replay, the raw data comes from the log instead of the driver, and the conversion and the logic
+are exactly the same as in flight.
 
-## El loop en el Pico 2 (pseudocódigo)
+## The loop on the Pico 2 (pseudocode)
 
 ```
 setup:
-  logSink.begin(): abre CGSnnnnn.BIN
-  escribir el header: descriptor de cada driver + streams del core + flight_config
+  logSink.begin(): opens CGSnnnnn.BIN
+  write the header: each driver's descriptor + the core's streams + flight_config
 
-loop (agenda por micros()):
+loop (scheduled by micros()):
   t = clock.micros()
-  si toca IMU:   raw = imu.read();  log(imu0, t, raw);  fsm.onImu(t, mpu6050::toSi(raw, cfg, bias))
-  si toca baro:  raw = baro.read(); log(baro0, t, raw); fsm.onBaro(t, bmp280::toSi(raw, calib))
-  out = fsm.update(t, armInput.closed(), autodiagnosticoOk)
-  si out.calibrated: bias = mpu6050::gyroBiasFromSi(...); log(calib, ...)
-  si out.transition: log(state, ...); sync(); si vuelve a POWERED_ON: bias = 0
-  si out.prepare_outputs: drogue.prepare(); main.prepare()   // carga el banco
-  si out.deploy_drogue: drogue.deploy()
-  si out.deploy_main:   main.deploy()
-  si llega a WAITING:   drogue.finish(); main.finish()      // deja de cargar
-  drogue.update(); main.update()                              // avanza la secuencia de disparo
-  si toca status:    log(status, t, out.alt_cm, flags)
+  if IMU is due:   raw = imu.read();  log(imu0, t, raw);  fsm.onImu(t, mpu6050::toSi(raw, cfg, bias))
+  if baro is due:  raw = baro.read(); log(baro0, t, raw); fsm.onBaro(t, bmp280::toSi(raw, calib))
+  out = fsm.update(t, armInput.closed(), selfTestOk)
+  if out.calibrated: bias = mpu6050::gyroBiasFromSi(...); log(calib, ...)
+  if out.transition: log(state, ...); sync(); if back to POWERED_ON: bias = 0
+  if out.prepare_outputs: drogue.prepare(); main.prepare()   // charges the bank
+  if out.deploy_drogue: drogue.deploy()
+  if out.deploy_main:   main.deploy()
+  if WAITING reached:   drogue.finish(); main.finish()      // stops charging
+  drogue.update(); main.update()                              // advances the firing sequence
+  if status is due:  log(status, t, out.alt_cm, flags)
   indicator.show(out.state)
 ```
 
-La lógica de vuelo no hace I/O: recibe datos y devuelve decisiones. El target es el que lee, loguea y actúa.
+The flight logic does no I/O: it receives data and returns decisions. The target is what reads, logs and acts.
 
-## Convenciones
+## Conventions
 
-- **Unidades SI** dentro del core: m, s, m/s², rad/s y Pa. El tiempo entra como `uint32_t` en µs; el core
-  nunca llama a `millis()` ni a `micros()`.
-- **Solo `float`, nunca `double`.** El Cortex-M33 del RP2350 tiene FPU de precisión simple, así que `float` es lo
-  rápido. Usarlo en todos lados también hace comparables los resultados de la placa y del replay en la PC.
-- **Sin memoria dinámica** (`new`/`malloc`), **sin excepciones** y sin RTTI en el core. Buffers de tamaño fijo. No
-  es por falta de RAM: es para que el vuelo no pueda fallar por quedarse sin memoria a mitad de camino.
-- **Interfaces con métodos virtuales:** su costo es despreciable en esta placa.
-- **Marcos de referencia:** los crudos se guardan en el marco del sensor. La orientación de montaje (`mount`,
-  definida en el target) se aplica al convertir. El marco del cuerpo tiene z a lo largo del eje del cohete,
-  hacia la nariz, de modo que en la rampa coincide con la vertical del mundo ([ADR 0007](adr/0007-eje-z-del-cuerpo-hacia-la-nariz.md)).
-- **Idioma:** documentación en español; identificadores, comentarios de código y mensajes de commit en inglés.
-- **Mensajes de commit:** `tipo(alcance): resumen`, con el resumen en imperativo y sin punto final, por ejemplo
+- **SI units** inside the core: m, s, m/s², rad/s and Pa. Time comes in as `uint32_t` in µs; the core never calls
+  `millis()` or `micros()`.
+- **Only `float`, never `double`.** The RP2350's Cortex-M33 has a single-precision FPU, so `float` is the fast one.
+  Using it everywhere also makes the board's results comparable with a replay on the PC.
+- **No dynamic memory** (`new`/`malloc`), **no exceptions** and no RTTI in the core. Fixed-size buffers. It is not for
+  lack of RAM: it is so that the flight cannot fail by running out of memory halfway.
+- **Interfaces with virtual methods:** their cost is negligible on this board.
+- **Reference frames:** raw data is stored in the sensor's frame. The mounting orientation (`mount`, defined in the
+  target) is applied when converting. The body frame has z along the rocket's axis, toward the nose, so that on the rail
+  it matches the world's vertical ([ADR 0007](adr/0007-body-z-axis-toward-the-nose.md)).
+- **Language:** everything in English: documentation, identifiers, code comments, commit messages and the viewer's
+  interface.
+- **Commit messages:** `type(scope): summary`, with the summary in the imperative and no final period, for example
   `feat(firmware): add flight core and ports`.
-  - **Tipos:** `feat`, `fix`, `docs`, `test`, `refactor`, `build` y `chore`.
-  - **Alcances:** `firmware`, `tools`, `viewer`, `log-format` y `hardware`. Se omite si el cambio afecta a todo el repo.
+  - **Types:** `feat`, `fix`, `docs`, `test`, `refactor`, `build` and `chore`.
+  - **Scopes:** `firmware`, `tools`, `viewer`, `log-format` and `hardware`. Left out if the change affects the whole
+    repo.
 
-## Cómo agregar un sensor
+## How to add a sensor
 
-1. Driver en `firmware/lib/drivers/<modelo>_driver`: solo I/O, entrega crudos y expone su configuración y su
-   calibración.
-2. Modelo puro en `firmware/lib/core/sensors/<modelo>_model`: crudo → SI, con tests nativos.
-3. `log-format/sensors/<modelo>.md`: campos, configuración, conversión y vectores de prueba.
-4. Convertidor TypeScript en `tools/`, validado con los mismos vectores.
-5. Declararlo en `firmware/lib/cgslog/flight_log` como un stream nuevo, con un `id` libre, y conectarlo en el target.
+1. A driver in `firmware/lib/drivers/<model>_driver`: I/O only, delivers raw data and exposes its configuration and its
+   calibration.
+2. A pure model in `firmware/lib/core/sensors/<model>_model`: raw → SI, with native tests.
+3. `log-format/sensors/<model>.md`: fields, configuration, conversion and test vectors.
+4. A TypeScript converter in `tools/`, validated with the same vectors.
+5. Declare it in `firmware/lib/cgslog/flight_log` as a new stream, with a free `id`, and wire it up in the target.
 
-[SPEC.md](../log-format/SPEC.md) y el decoder genérico **no cambian**.
+[SPEC.md](../log-format/SPEC.md) and the generic decoder **do not change**.
 
-## Cómo agregar una constante
+## How to add a constant
 
-Según [ADR 0008](adr/0008-una-sola-fuente-para-las-constantes.md):
+Following [ADR 0008](adr/0008-single-source-for-constants.md):
 
-1. Si cambia con la configuración de vuelo o la comparten el firmware y el decoder, va en
-   [constants.jsonc](../shared/constants.jsonc). Compilar el firmware regenera sus copias.
-2. Si la usa un único archivo, va en ese archivo, con nombre. Si la comparten varios archivos de un sistema, en un `.h`: por
-   ejemplo, los pines en `targets/<placa>/board_pins.h`.
-3. Si viene de una hoja de datos, va con el driver de su sensor, salvo que también la necesite el decoder.
-4. En la documentación se menciona por su nombre. Los tests conservan sus propios valores.
+1. If it changes with the flight configuration, or the firmware and the decoder share it, it goes in
+   [constants.jsonc](../shared/constants.jsonc). Building the firmware regenerates its copies.
+2. If a single file uses it, it goes in that file, with a name. If several files of one system share it, in a `.h`: for
+   example, the pins in `targets/<board>/board_pins.h`.
+3. If it comes from a datasheet, it goes with its sensor's driver, unless the decoder needs it too.
+4. The documentation mentions it by name. The tests keep their own values.
 
-## Cómo agregar una placa
+## How to add a board
 
-1. Crear `firmware/targets/<placa>/` con su `main.cpp`, sus pines y su implementación de `IMainController`.
-2. Agregar el env correspondiente en `platformio.ini`.
-3. Reutilizar los drivers si la placa usa el core de Arduino (ESP32 lo tiene). Si no, escribir drivers
-   nuevos para los mismos puertos.
+1. Create `firmware/targets/<board>/` with its `main.cpp`, its pins and its implementation of `IMainController`.
+2. Add the matching env in `platformio.ini`.
+3. Reuse the drivers if the board uses the Arduino core (the ESP32 has it). If not, write new drivers for the same
+   ports.
 
-`core`, `cgslog` y el formato de log no cambian.
+`core`, `cgslog` and the log format do not change.
 
-## Cómo agregar un almacenamiento
+## How to add a storage
 
-1. Implementar `ILogSink` en `firmware/lib/drivers/`, o en el target si depende de librerías de esa placa, como
-   `SdLogSink` en `targets/pico2/`.
-2. Enchufarlo en el `main.cpp` del target.
+1. Implement `ILogSink` in `firmware/lib/drivers/`, or in the target if it depends on that board's libraries, like
+   `SdLogSink` in `targets/pico2/`.
+2. Plug it into the target's `main.cpp`.
 
-El controlador, `cgslog`, `core` y el formato de log no cambian. Hoy están `SerialLogSink`, para el banco, y
-`SdLogSink`, para la microSD ([ADR 0006](adr/0006-microsd-para-el-log-y-no-flash-interna.md)).
+The controller, `cgslog`, `core` and the log format do not change. Today there are `SerialLogSink`, for the bench, and
+`SdLogSink`, for the microSD card ([ADR 0006](adr/0006-microsd-for-the-log-not-internal-flash.md)).
 
-## Lo que este diseño deja abierto (etapas futuras)
+## What this design leaves open (future stages)
 
-- **Simulador de replay:** un target más (`targets/replay`, env `native`) cuyos "drivers" leen un `.BIN`.
-  Alimenta los mismos modelos y la misma máquina de estados, y permite comparar lo que decidió el cohete con lo
-  que decide el código actual o con otros parámetros. Es distinto de [`targets/sim`](../firmware/README.md#simular-un-vuelo),
-  que ya existe e inventa un vuelo en lugar de reproducir uno real.
-- **Dos núcleos:** ya se usan para el log en la SD ([ADR 0010](adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)). Para
-  sumar otro trabajo al núcleo 1, vale la misma regla: cada periférico pertenece a un solo núcleo, y lo que cruza de uno al otro
-  pasa por una cola que no bloquea.
-- **Visor web 2D/3D:** consume el decoder de `tools/`. La matemática de vuelo con la que se decide queda en C++, y el visor
-  solo dibuja. Como el log todavía no trae la orientación, [viewer/](../viewer/) la calcula integrando el giroscopio, solo para
-  mostrarla. Cuando el firmware tenga un estimador (etapa 4), debería registrarla y el visor debería usar esa. Sin GPS, la
-  vista 3D muestra actitud y altura, pero no la deriva horizontal.
-- **Telemetría:** el mismo framing de registros (sync + id + payload + CRC) sirve para un enlace de radio.
+- **Replay simulator:** one more target (`targets/replay`, env `native`) whose "drivers" read a `.BIN`. It feeds the
+  same models and the same state machine, and lets what the rocket decided be compared with what the current code
+  decides, or with other parameters. It is different from [`targets/sim`](../firmware/README.md#simulating-a-flight),
+  which already exists and makes up a flight instead of replaying a real one.
+- **Two cores:** already used for the log on the SD card
+  ([ADR 0010](adr/0010-the-sd-card-is-written-from-the-second-core.md)). To add other work to core 1, the same rule
+  holds: each peripheral belongs to a single core, and whatever crosses from one to the other goes through a queue that
+  does not block.
+- **2D/3D web viewer:** consumes the decoder in `tools/`. The flight math the decisions are made with stays in C++, and
+  the viewer only draws. Since the log does not carry the attitude yet, [viewer/](../viewer/) computes it by integrating
+  the gyroscope, only to show it. Once the firmware has an estimator (stage 4), it should record it and the viewer should
+  use that one. Without GPS, the 3D view shows attitude and altitude, but not the horizontal drift.
+- **Telemetry:** the same record framing (sync + id + payload + CRC) works for a radio link.

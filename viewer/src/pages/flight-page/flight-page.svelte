@@ -78,7 +78,7 @@
 					<div class="no-flex-shrink">
 						<FilePicker
 							handler={{
-								label: 'Abrir Log',
+								label: 'Open Log',
 								icon: 'folder_open',
 								accept: handler.fileAccept,
 								onFileChosen: handler.onFileChosen
@@ -100,11 +100,11 @@
 				{/if}
 			</header>
 
-			<section class="display-flex-column gap-sm" aria-label="Etapas del vuelo">
-				<h2 class="font-title-3">Etapas</h2>
+			<section class="display-flex-column gap-sm" aria-label="Flight stages">
+				<h2 class="font-title-3">Stages</h2>
 
 				{#if handler.flight.stages.length === 0}
-					<p class="flight-page-empty font-body-3">Este log no declara etapas.</p>
+					<p class="flight-page-empty font-body-3">This log declares no stages.</p>
 				{:else}
 					<Stepper
 						handler={{
@@ -115,16 +115,13 @@
 				{/if}
 			</section>
 
-			<section
-				class="display-flex-column gap-md"
-				aria-label="Datos de los sensores en este momento"
-			>
-				<h2 class="font-title-3">Sensores</h2>
+			<section class="display-flex-column gap-md" aria-label="Sensor data at this moment">
+				<h2 class="font-title-3">Sensors</h2>
 
 				{#each viewSensorCards(handler.flight, currentUs) as card (card.id)}
 					<ReadingCard handler={card} />
 				{:else}
-					<p class="flight-page-empty font-body-3">Este log no tiene sensores.</p>
+					<p class="flight-page-empty font-body-3">This log has no sensors.</p>
 				{/each}
 			</section>
 		</aside>
@@ -137,10 +134,10 @@
 						attitude: attitudeAt(handler.flight.attitudePoints, currentUs),
 						maxAltitudeM: handler.flight.maxAltitudeM,
 						axesVisible,
-						readoutLabel: 'Altura',
+						readoutLabel: 'Altitude',
 						readoutValue: viewAltitude(altitudeM),
 						parachute: viewActiveParachute(handler.flight, currentUs),
-						unsupportedText: 'Este navegador no puede mostrar gráficos 3D.'
+						unsupportedText: 'This browser cannot show 3D graphics.'
 					}}
 				/>
 			{/key}

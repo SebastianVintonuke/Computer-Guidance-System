@@ -13,12 +13,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Flight logs: only reference files in log-format/fixtures/ and real flights in docs/vuelos/ are tracked
+# Flight logs: only reference files in log-format/fixtures/ and real flights in docs/flights/ are tracked
 *.BIN
 *.bin
 !/log-format/fixtures/*.BIN
 !/log-format/fixtures/*.bin
-!/docs/vuelos/**/*.BIN
+!/docs/flights/**/*.BIN
 
 # Python
 __pycache__/

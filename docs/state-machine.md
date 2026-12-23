@@ -1,298 +1,310 @@
-# Máquina de estados de vuelo
+# Flight state machine
 
-Vive en `firmware/lib/core/` y es código puro: recibe muestras en unidades SI, el tiempo y el estado del
-interruptor de armado, y devuelve el estado y las transiciones. No conoce sensores, pines ni dónde se guarda el log.
+It lives in `firmware/lib/core/` and is pure code: it receives samples in SI units, the time and the state of the arm
+input, and returns the state and the transitions. It knows nothing about sensors, pins or where the log is stored.
 
-## Estados
+## States
 
-| Estado | Identificador en código y log | Valor | Qué pasa |
-|---|---|---|---|
-| ENCENDIDA | `POWERED_ON` | 0 | Autodiagnóstico de sensores y log. Espera el armado. |
-| ARMADA | `ARMED` | 1 | En la rampa, calibrada y lista. Log a tasa completa. |
-| EN VUELO | `IN_FLIGHT` | 2 | Despegue detectado: propulsión e inercia. |
-| APOGEO | `APOGEE` | 3 | Punto más alto. Se da la orden de abrir el paracaídas de estabilización (*drogue*). |
-| ESTABILIZACIÓN | `STABILIZATION` | 4 | Baja rápido con el *drogue*, hasta la altura de abrir el principal. |
-| DESCENSO | `DESCENT` | 5 | Se da la orden de abrir el paracaídas principal. Baja lento hasta tocar tierra. |
-| ESPERA | `WAITING` | 6 | En tierra, esperando la recuperación. Baliza sonora. |
+| State (in code and log) | Value | What happens |
+|---|---|---|
+| `POWERED_ON` | 0 | Self-test of the sensors and the log. Waits to be armed. |
+| `ARMED` | 1 | On the rail, calibrated and ready. Logs at the full rate. |
+| `IN_FLIGHT` | 2 | Launch detected: powered and coasting. |
+| `APOGEE` | 3 | Highest point. The order to open the stabilization parachute (*drogue*) is given. |
+| `STABILIZATION` | 4 | Falls fast under the *drogue*, down to the altitude to open the main. |
+| `DESCENT` | 5 | The order to open the main parachute is given. Falls slowly until it touches the ground. |
+| `WAITING` | 6 | On the ground, waiting for recovery. Sound beacon. |
 
 ```mermaid
 stateDiagram-v2
     [*] --> POWERED_ON
-    POWERED_ON --> ARMED: interruptor cerrado + autodiagnóstico OK + calibración en rampa
-    ARMED --> POWERED_ON: interruptor abierto
-    ARMED --> IN_FLIGHT: despegue (aceleración o altura)
-    IN_FLIGHT --> APOGEE: altura bajando o timeout
-    APOGEE --> STABILIZATION: acción de apogeo hecha
-    STABILIZATION --> DESCENT: altura de abrir el principal o timeout
-    DESCENT --> WAITING: aterrizaje detectado o timeout
+    POWERED_ON --> ARMED: switch closed + self-test OK + calibration on the rail
+    ARMED --> POWERED_ON: switch open
+    ARMED --> IN_FLIGHT: launch (acceleration or altitude)
+    IN_FLIGHT --> APOGEE: altitude dropping or timeout
+    APOGEE --> STABILIZATION: apogee action done
+    STABILIZATION --> DESCENT: altitude to open the main or timeout
+    DESCENT --> WAITING: landing detected or timeout
 ```
 
-## Transiciones
+## Transitions
 
-Cada transición queda registrada en el stream `state` con un `reason` (enum `reason` del log).
+Each transition is recorded in the `state` stream with a `reason` (the log's `reason` enum).
 
-| Desde → Hacia | Guarda | `reason` |
+| From → To | Guard | `reason` |
 |---|---|---|
-| — → POWERED_ON | arranque | `BOOT` |
-| POWERED_ON → ARMED | interruptor cerrado durante `arm_debounce_ms` **y** autodiagnóstico OK **y** calibración en rampa completa (ver abajo) | `ARM_SWITCH_ON` |
-| ARMED → POWERED_ON | interruptor abierto durante `arm_debounce_ms` | `ARM_SWITCH_OFF` |
-| ARMED → IN_FLIGHT | \|a\| > `launch_g` sostenido durante `launch_ms` | `LAUNCH_ACCEL` |
-| ARMED → IN_FLIGHT | respaldo: altura > `launch_alt_m` | `LAUNCH_BARO` |
-| IN_FLIGHT → ARMED | pasaron `apogee_lockout_ms` desde el despegue sin [confirmar el vuelo](#confirmación-del-vuelo) | `LAUNCH_NOT_CONFIRMED` |
-| IN_FLIGHT → APOGEE | vuelo confirmado **y** pasaron `apogee_lockout_ms` desde el despegue **y** la altura está `apogee_drop_m` por debajo del máximo durante `apogee_samples` muestras seguidas | `APOGEE_BARO` |
-| IN_FLIGHT → APOGEE | respaldo: pasaron `apogee_timeout_ms` desde el despegue | `APOGEE_TIMEOUT` |
-| APOGEE → STABILIZATION | se dio la orden de abrir el *drogue* | `APOGEE_ACTION_DONE` |
-| STABILIZATION → DESCENT | pasaron `main_delay_ms` desde el apogeo **y** la altura está por debajo de `main_alt_m` durante `main_samples` muestras seguidas | `MAIN_ALTITUDE` |
-| STABILIZATION → DESCENT | respaldo: pasaron `main_timeout_ms` desde el apogeo | `MAIN_TIMEOUT` |
-| IN_FLIGHT → APOGEE | solo [sin barómetro](#sin-barómetro): pasaron `apogee_lockout_ms` **y** la velocidad vertical inercial no es positiva durante `apogee_samples` muestras de la IMU seguidas | `APOGEE_IMU` |
-| STABILIZATION → DESCENT | solo sin barómetro: pasaron `main_delay_ms` desde el apogeo | `MAIN_DELAY` |
-| DESCENT → WAITING | la altura varía menos de `landed_alt_m` durante `landed_window_ms` **y** \|a\| ≈ 1 g | `LANDED` |
-| DESCENT → WAITING | respaldo: pasaron `landed_timeout_ms` desde el apogeo | `LANDED_TIMEOUT` |
+| — → POWERED_ON | boot | `BOOT` |
+| POWERED_ON → ARMED | switch closed for `arm_debounce_ms` **and** self-test OK **and** calibration on the rail complete (see below) | `ARM_SWITCH_ON` |
+| ARMED → POWERED_ON | switch open for `arm_debounce_ms` | `ARM_SWITCH_OFF` |
+| ARMED → IN_FLIGHT | \|a\| > `launch_g` sustained for `launch_ms` | `LAUNCH_ACCEL` |
+| ARMED → IN_FLIGHT | backup: altitude > `launch_alt_m` | `LAUNCH_BARO` |
+| IN_FLIGHT → ARMED | `apogee_lockout_ms` passed since launch without [confirming the flight](#flight-confirmation) | `LAUNCH_NOT_CONFIRMED` |
+| IN_FLIGHT → APOGEE | flight confirmed **and** `apogee_lockout_ms` passed since launch **and** the altitude is `apogee_drop_m` below the maximum for `apogee_samples` samples in a row | `APOGEE_BARO` |
+| IN_FLIGHT → APOGEE | backup: `apogee_timeout_ms` passed since launch | `APOGEE_TIMEOUT` |
+| APOGEE → STABILIZATION | the order to open the *drogue* was given | `APOGEE_ACTION_DONE` |
+| STABILIZATION → DESCENT | `main_delay_ms` passed since apogee **and** the altitude is below `main_alt_m` for `main_samples` samples in a row | `MAIN_ALTITUDE` |
+| STABILIZATION → DESCENT | backup: `main_timeout_ms` passed since apogee | `MAIN_TIMEOUT` |
+| IN_FLIGHT → APOGEE | only [without a barometer](#without-a-barometer): `apogee_lockout_ms` passed **and** the inertial vertical velocity is not positive for `apogee_samples` IMU samples in a row | `APOGEE_IMU` |
+| STABILIZATION → DESCENT | only without a barometer: `main_delay_ms` passed since apogee | `MAIN_DELAY` |
+| DESCENT → WAITING | the altitude varies less than `landed_alt_m` for `landed_window_ms` **and** \|a\| ≈ 1 g | `LANDED` |
+| DESCENT → WAITING | backup: `landed_timeout_ms` passed since apogee | `LANDED_TIMEOUT` |
 
-Notas:
+Notes:
 
-- **Autodiagnóstico:** el `WHO_AM_I` del IMU es `0x68` (MPU6050) o `0x70` (MPU6500), el `chip_id` del BMP280 es `0x58` y el archivo
-  de log está abierto. Si falla, se queda en POWERED_ON y lo indica con el buzzer.
-- **Calibración en rampa:** al cerrar el interruptor, el cohete tiene que estar quieto durante `calib_ms`. En
-  ese tiempo se promedian el bias del giróscopo y la presión de referencia `p0`, y el resultado se escribe en
-  el stream `calib`. Si se mueve, la calibración vuelve a empezar sola (ver [Armado](#armado)). Se hace en la rampa (no al encender) para que `p0` corresponda al punto de lanzamiento.
-  Ver [Armado](#armado).
-- **Una vez en vuelo, el interruptor se ignora.** No se puede desarmar en el aire.
-- **Ningún disparo sin [confirmar el vuelo](#confirmación-del-vuelo).**
-- **El bloqueo después del despegue** (`apogee_lockout_ms`) evita falsos apogeos por transitorios de presión
-  durante la propulsión. La altura máxima se empieza a medir al terminar el bloqueo, para que un transitorio
-  tampoco pueda fijarla.
-- **Las órdenes a los paracaídas** salen una sola vez por vuelo: al entrar en APOGEE y en DESCENT, y antes de escribir en el
-  log, que puede bloquear. La máquina de estados solo decide. El controlador las pasa a dos `IParachuteOutput`, que esconden
-  el mecanismo, y la transición en el stream `state` es el registro de la orden. No dice si el paracaídas se abrió.
-- **El *drogue* y el principal nunca salen juntos:** si el apogeo queda por debajo de `main_alt_m`, el principal espera
-  `main_delay_ms`. El timeout del principal es un respaldo para un barómetro que falla: abrirlo demasiado alto solo hace que
-  el cohete derive más, pero abrirlo demasiado tarde puede hacer que llegue al suelo sin frenar.
-- **Arranque:** el registro de `BOOT` en el stream `state` tiene `from` y `to` en `POWERED_ON`, porque el enum no
-  tiene un valor para "sin estado".
-- **Si falla el log, la máquina de estados sigue funcionando:** depende de los sensores, no del log.
-- |a| es la norma del vector de aceleración. No depende de la orientación de montaje y en reposo vale ≈ 1 g.
+- **Self-test:** the IMU's `WHO_AM_I` is `0x68` (MPU6050) or `0x70` (MPU6500), the BMP280's `chip_id` is `0x58` and the
+  log file is open. If it fails, it stays in POWERED_ON and shows it with the buzzer.
+- **Calibration on the rail:** when the switch closes, the rocket has to stay still for `calib_ms`. During that time the
+  gyroscope bias and the reference pressure `p0` are averaged, and the result is written to the `calib` stream. If it
+  moves, the calibration starts over by itself (see [Arming](#arming)). It is done on the rail (not at power-on) so that
+  `p0` matches the launch point.
+- **Once in flight, the switch is ignored.** It cannot be disarmed in the air.
+- **No firing without [confirming the flight](#flight-confirmation).**
+- **The lockout after launch** (`apogee_lockout_ms`) prevents false apogees from pressure transients during the powered
+  phase. The maximum altitude starts being measured when the lockout ends, so that a transient cannot set it either.
+- **The parachute orders** go out once per flight: on entering APOGEE and DESCENT, and before writing to the log, which
+  may block. The state machine only decides. The controller passes them to two `IParachuteOutput`, which hide the
+  mechanism, and the transition in the `state` stream is the record of the order. It does not say whether the parachute
+  opened.
+- **The *drogue* and the main never go out together:** if the apogee is below `main_alt_m`, the main waits
+  `main_delay_ms`. The main's timeout is a backup for a failing barometer: opening it too high only makes the rocket
+  drift more, but opening it too late can make it reach the ground without slowing down.
+- **Boot:** the `BOOT` record in the `state` stream has `from` and `to` set to `POWERED_ON`, because the enum has no value
+  for "no state".
+- **If the log fails, the state machine keeps working:** it depends on the sensors, not on the log.
+- |a| is the norm of the acceleration vector. It does not depend on the mounting orientation and is ≈ 1 g at rest.
 
-## Parámetros (`flight_config`)
+## Parameters (`flight_config`)
 
-Sus valores por defecto están en la sección `flight` de [constants.jsonc](../shared/constants.jsonc), y son provisorios: hay que
-ajustarlos con pruebas de banco y, más adelante, con el simulador. Cada log guarda en su header los valores con los que voló.
+Their defaults are in the `flight` section of [constants.jsonc](../shared/constants.jsonc), and they are provisional:
+they have to be tuned with bench tests and, later, with the simulator. Each log stores in its header the values it flew
+with.
 
-| Parámetro | Uso |
+| Parameter | Use |
 |---|---|
-| `arm_debounce_ms` | antirrebote del interruptor |
-| `calib_ms` | tiempo quieto para calibrar en la rampa |
-| `use_baro` | `false` en la versión [sin barómetro](#sin-barómetro) |
-| `pad_rest_tolerance_g` | sin barómetro: cuánto se puede apartar \|a\| de 1 g para considerar que el cohete está en reposo |
-| `pad_rest_ms` | sin barómetro: tiempo en reposo que vuelve a cero la integración, después de un golpe |
-| `pad_level_ms` | sin barómetro: constante de tiempo del filtro que toma la dirección de la gravedad en la rampa |
-| `calib_gyro_spread_dps` | diferencia máxima, en °/s, entre la lectura más alta y la más baja de cada eje del giróscopo durante la calibración |
-| `launch_g` | umbral de aceleración para detectar el despegue |
-| `launch_ms` | tiempo que se tiene que sostener |
-| `launch_alt_m` | respaldo barométrico del despegue |
-| `prepare_after_launch_ms` | tiempo mínimo desde el despegue hasta que las salidas que disparan se preparan, por ejemplo cargando el banco |
-| `confirm_alt_m` | altura que el cohete tiene que alcanzar antes de que pase `apogee_lockout_ms` para confirmar el vuelo |
-| `apogee_lockout_ms` | sin detección de apogeo después del despegue |
-| `apogee_drop_m` | caída respecto de la altura máxima |
-| `apogee_samples` | muestras seguidas que confirman la caída |
-| `apogee_timeout_ms` | apogeo forzado por tiempo |
-| `main_alt_m` | altura de abrir el paracaídas principal |
-| `main_delay_ms` | tiempo mínimo entre el apogeo y el principal |
-| `main_samples` | muestras seguidas que confirman la altura |
-| `main_timeout_ms` | principal forzado por tiempo desde el apogeo |
-| `landed_alt_m` | variación máxima de altura para considerar que aterrizó |
-| `landed_window_ms` | ventana de estabilidad |
-| `landed_accel_tolerance_g` | desvío máximo de \|a\| respecto de 1 g para considerar que aterrizó |
-| `landed_gyro_dps` | sin barómetro: rotación máxima, en °/s, para considerar que aterrizó |
-| `landed_timeout_ms` | aterrizaje forzado por tiempo |
+| `arm_debounce_ms` | debounce of the switch |
+| `calib_ms` | time standing still to calibrate on the rail |
+| `use_baro` | `false` in the version [without a barometer](#without-a-barometer) |
+| `pad_rest_tolerance_g` | without a barometer: how far \|a\| may stray from 1 g for the rocket to count as at rest |
+| `pad_rest_ms` | without a barometer: time at rest that resets the integration, after a knock |
+| `pad_level_ms` | without a barometer: time constant of the filter that takes gravity's direction on the rail |
+| `calib_gyro_spread_dps` | largest difference, in °/s, between the highest and the lowest reading of each gyroscope axis during the calibration |
+| `launch_g` | acceleration threshold to detect the launch |
+| `launch_ms` | time it has to be sustained |
+| `launch_alt_m` | barometric backup for the launch |
+| `prepare_after_launch_ms` | least time from launch until the outputs that fire get ready, for example by charging the bank |
+| `confirm_alt_m` | altitude the rocket has to reach before `apogee_lockout_ms` passes to confirm the flight |
+| `apogee_lockout_ms` | no apogee detection after launch |
+| `apogee_drop_m` | drop from the maximum altitude |
+| `apogee_samples` | samples in a row that confirm the drop |
+| `apogee_timeout_ms` | apogee forced by time |
+| `main_alt_m` | altitude to open the main parachute |
+| `main_delay_ms` | least time between the apogee and the main |
+| `main_samples` | samples in a row that confirm the altitude |
+| `main_timeout_ms` | main forced by time since apogee |
+| `landed_alt_m` | largest altitude variation to count as landed |
+| `landed_window_ms` | stability window |
+| `landed_accel_tolerance_g` | largest deviation of \|a\| from 1 g to count as landed |
+| `landed_gyro_dps` | without a barometer: largest rotation, in °/s, to count as landed |
+| `landed_timeout_ms` | landing forced by time |
 
-## Tasa de log por estado
+## Log rate by state
 
-Los períodos están en la sección `rates` de [constants.jsonc](../shared/constants.jsonc), con este prefijo según el estado:
+The periods are in the `rates` section of [constants.jsonc](../shared/constants.jsonc), with this prefix by state:
 
-| Estado | Prefijo |
+| State | Prefix |
 |---|---|
 | POWERED_ON | `powered_on_` |
 | ARMED, IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | `full_` |
-| WAITING | `waiting_`. La IMU no se lee. |
+| WAITING | `waiting_`. The IMU is not read. |
 
-Desde ARMED se loguea a tasa completa, así el despegue queda registrado sin necesitar un buffer
-pre-disparo. Es lo más simple: la espera en la rampa ocupa espacio en la SD, pero sobra.
+From ARMED on it logs at the full rate, so the launch is recorded without needing a pre-trigger buffer. It is the
+simplest option: the wait on the rail takes space on the SD card, but there is plenty.
 
-## Armado
+## Arming
 
-**El cohete tiene que estar en reposo durante la calibración.** Antes de que el firmware lo comprobara, 2 de 4 armados a mano en el banco
-quedaron con errores de 2,1 y 5,6 °/s en el bias del giróscopo, y los otros 2 con hasta 0,25 °/s.
+**The rocket has to be at rest during the calibration.** Before the firmware checked it, 2 of 4 armings by hand on the
+bench ended up with errors of 2.1 and 5.6 °/s in the gyroscope bias, and the other 2 with up to 0.25 °/s.
 
-**Cómo lo comprueba:** durante la calibración guarda, para cada eje del giróscopo, la lectura más alta y la más baja. Si en algún eje
-se separan más de `calib_gyro_spread_dps`, el cohete se movió: descarta todo lo promediado, incluida la presión, y vuelve a contar
-`calib_ms` desde esa muestra. Arma recién cuando pasa `calib_ms` entero sin moverse.
+**How it checks:** during the calibration it keeps, for each gyroscope axis, the highest and the lowest reading. If on
+any axis they are more than `calib_gyro_spread_dps` apart, the rocket moved: it discards everything averaged, the
+pressure included, and counts `calib_ms` again from that sample. It arms only once a whole `calib_ms` passes without
+moving.
 
-- **Mide la diferencia y no el valor:** el bias de un giróscopo quieto puede ser de varios °/s, y es justamente lo que se calibra. La
-  diferencia no depende del bias, solo del ruido y del movimiento.
-- **Acota el error:** el bias es el promedio de las muestras, así que queda a menos de `calib_gyro_spread_dps` de cualquiera de ellas.
-- **Solo mira el giróscopo:** lo que se calibra es el bias del giróscopo y `p0`. Un empujón sin rotación no los arruina, y en la práctica
-  mover el cohete con la mano siempre lo rota algo.
-- **No detecta un giro lento y constante** durante toda la ventana, porque la diferencia queda chica. Es improbable a mano.
-- **Si nunca queda quieto, no arma**, por ejemplo con mucho viento en la rampa. Sigue con 1 pitido cada 2 s aunque el interruptor esté
-  cerrado, y el stream `status` lo muestra con `arm_switch` activo en POWERED_ON. Hay que medir en la rampa cuánto se mueve, y ajustar el
-  umbral si hace falta: cada log guarda el que usó.
-- En POWERED_ON la IMU se lee a 10 Hz, así que la ventana tiene unas 20 muestras.
+- **It measures the spread, not the value:** the bias of a still gyroscope can be several °/s, and that is exactly what
+  is calibrated. The spread does not depend on the bias, only on noise and movement.
+- **It bounds the error:** the bias is the mean of the samples, so it stays within `calib_gyro_spread_dps` of any of
+  them.
+- **It only looks at the gyroscope:** what is calibrated is the gyroscope bias and `p0`. A push without rotation does not
+  spoil them, and in practice moving the rocket by hand always rotates it somewhat.
+- **It does not detect a slow, steady rotation** during the whole window, because the spread stays small. That is
+  unlikely by hand.
+- **If it never stays still, it does not arm**, for example with strong wind on the rail. It keeps beeping once every
+  2 s even with the switch closed, and the `status` stream shows it with `arm_switch` set in POWERED_ON. How much it moves
+  on the rail has to be measured, and the threshold tuned if needed: each log stores the one it used.
+- In POWERED_ON the IMU is read at 10 Hz, so the window has about 20 samples.
 
-**Entrada de armado:** en la placa de vuelo es un plug "remove before flight". Un plug con la punta y el cuerpo puenteados va en un jack
-entre GP14 y GND: puesto, desarma, y al sacarlo, arma (`GpioPlugArmInput`). En este documento, "interruptor cerrado" quiere decir
-armado, así que con el plug equivale a **plug afuera**. `main.cpp` elige la implementación: `GpioArmInput` es un interruptor que arma
-cerrado.
+**Arm input:** on the flight board it is a "remove before flight" plug. A plug with its tip and sleeve shorted goes into
+a jack between GP14 and GND: plugged in, it disarms, and pulled out, it arms (`GpioPlugArmInput`). In this document,
+"switch closed" means armed, so with the plug it means **plug out**. `main.cpp` picks the implementation:
+`GpioArmInput` is a switch that arms when closed.
 
-- **Un cable cortado se lee como el plug afuera.** Para que un jack desconectado o mal soldado no arme, solo arma después de haber visto el
-  plug puesto desde el encendido. Si un cable se corta después, el cohete se arma igual.
-- **Hay que encender con el plug puesto.** Si se enciende sin el plug, no arma hasta ponerlo y volver a sacarlo.
+- **A cut wire reads as the plug out.** So that a disconnected or badly soldered jack does not arm, it only arms after
+  having seen the plug in since power-on. If a wire breaks after that, the rocket arms anyway.
+- **It has to be powered on with the plug in.** If it is powered on without the plug, it does not arm until the plug is
+  put in and pulled out again.
 
-1. **Antes de armar:** con el plug puesto, dejar el cohete quieto, con 1 pitido corto cada 2 s.
-2. **Sacar el plug:** con suavidad. La calibración empieza `arm_debounce_ms` después.
-3. **Después de sacarlo:** no tocar ni mover el cohete hasta oír 2 pitidos cortos. Tarda al menos `arm_debounce_ms` + `calib_ms`, y más
-   si se movió.
-4. **Si se movió antes de esos 2 pitidos:** no hace falta volver a poner el plug. Basta con dejarlo quieto: la calibración vuelve a empezar
-   sola.
-5. **Para desarmar en la rampa:** volver a poner el plug.
+1. **Before arming:** with the plug in, leave the rocket still, with 1 short beep every 2 s.
+2. **Pull the plug:** gently. The calibration starts `arm_debounce_ms` later.
+3. **After pulling it:** do not touch or move the rocket until you hear 2 short beeps. It takes at least
+   `arm_debounce_ms` + `calib_ms`, and longer if it moved.
+4. **If it moved before those 2 beeps:** there is no need to put the plug back. Just leave it still: the calibration
+   starts over by itself.
+5. **To disarm on the rail:** put the plug back in.
 
-## Sonidos
+## Sounds
 
-El zumbador y el LED de la placa siguen el mismo ritmo, que depende del estado. Lo decide `core/flight/indicator_pattern`, y
-`IIndicator` solo enciende y apaga.
+The buzzer and the board's LED follow the same rhythm, which depends on the state. `core/flight/indicator_pattern`
+decides it, and `IIndicator` only switches on and off.
 
-| Situación | Ritmo | Qué significa |
+| Situation | Rhythm | What it means |
 |---|---|---|
-| Arranque | 1 pitido de 0,2 s | La placa arrancó. Suena antes de los sensores y del log, así que no depende de ellos. |
-| POWERED_ON, autodiagnóstico fallido | 5 pitidos por segundo | Falta un sensor o el log: no se puede armar. |
-| POWERED_ON | 1 pitido corto cada 2 s | Todo bien, sin armar. |
-| ARMED | 2 pitidos cortos cada 2 s | Armada, calibrada y lista. |
-| IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | Silencio | Nadie lo oye en el aire, y así ahorra batería para la baliza. |
-| WAITING | 0,5 s de sonido cada 2 s | Baliza para encontrar el cohete. |
+| Boot | 1 beep of 0.2 s | The board started. It sounds before the sensors and the log, so it does not depend on them. |
+| POWERED_ON, self-test failed | 5 beeps per second | A sensor or the log is missing: it cannot be armed. |
+| POWERED_ON | 1 short beep every 2 s | All good, not armed. |
+| ARMED | 2 short beeps every 2 s | Armed, calibrated and ready. |
+| IN_FLIGHT, APOGEE, STABILIZATION, DESCENT | Silence | Nobody hears it in the air, and this saves battery for the beacon. |
+| WAITING | 0.5 s of sound every 2 s | Beacon to find the rocket. |
 
-## Confirmación del vuelo
+## Flight confirmation
 
-Un despegue (más de `launch_g` durante `launch_ms`) no alcanza para disparar: también lo cumple un golpe, una caída o alguien que levanta
-el cohete de un tirón. Antes de que termine `apogee_lockout_ms`, el cohete tiene que haber subido `confirm_alt_m`. Si no, vuelve a ARMED
-con `LAUNCH_NOT_CONFIRMED`, sin disparar nada, y el interruptor de armado vuelve a contar.
+A launch (over `launch_g` for `launch_ms`) is not enough to fire: a knock, a fall or someone jerking the rocket up also
+meets it. Before `apogee_lockout_ms` ends, the rocket has to have climbed `confirm_alt_m`. If not, it goes back to ARMED
+with `LAUNCH_NOT_CONFIRMED`, without firing anything, and the arm input counts again.
 
-- **Alcanza con cualquiera de las dos alturas:** la barométrica o la [inercial](#sin-barómetro). Así, un sensor que falla no puede
-  frenar un vuelo real. La inercial se calcula en las dos versiones.
-- **Está pensada para no molestar a un vuelo real.** En el modelo de OpenRocket del cohete final (H68), pasa los 10 m a los 1,15 s del
-  encendido y a los 3 s va por los 98 m. En cambio, en una prueba en la placa, un tirón de 7 g con la mano subió unos 2 m.
-- **El apogeo por tiempo** (`apogee_timeout_ms`) también necesita el vuelo confirmado.
+- **Either altitude is enough:** the barometric one or the [inertial](#without-a-barometer) one. That way a failing
+  sensor cannot hold back a real flight. The inertial one is computed in both versions.
+- **It is meant not to get in the way of a real flight.** In the OpenRocket model of the final rocket (H68), it passes
+  10 m at 1.15 s after ignition and at 3 s it is at 98 m. In contrast, in a test on the board, a 7 g pull by hand climbed
+  about 2 m.
+- **The apogee by time** (`apogee_timeout_ms`) also needs the flight confirmed.
 
-## Disparo con el banco
+## Firing from the bank
 
-En la placa Argentum, cada paracaídas lo abre un nicrom que se enciende con el banco de capacitores. Lo maneja `BankParachuteOutput`,
-una salida por nicrom sobre un mismo `CapacitorBank`. La lógica es pura, en `core/firing/bank_sequencer`, con los parámetros de la
-sección `firing` de [constants.jsonc](../shared/constants.jsonc).
+On the Argentum board, each parachute is opened by a nichrome that the capacitor bank lights. `BankParachuteOutput`
+handles it, one output per nichrome over a single `CapacitorBank`. The logic is pure, in `core/firing/bank_sequencer`,
+with the parameters in the `firing` section of [constants.jsonc](../shared/constants.jsonc).
 
-**Cuándo se carga:**
+**When it charges:**
 
-- **Al [confirmar el vuelo](#confirmación-del-vuelo)**, no antes, y cuando pasaron al menos `prepare_after_launch_ms` desde el
-  despegue (0 en vuelo, así que carga al confirmar). En la rampa el banco está vacío: un golpe, un error o una falla de
-  software no tienen con qué encender nada. La confirmación llega poco más de 1 s después del encendido (H68), y el banco llega a 8,8 V en 0,25 s,
-  así que está listo segundos antes del apogeo.
-- **Se mantiene cargado hasta el apogeo.** La batería de 9 V compensa lo que pierden los capacitores (unos 0,1 V/s).
-- **Se recarga entre el drogue y el principal.**
-- **Deja de cargar al aterrizar** (WAITING). El banco no tiene resistencia de descarga: lo que quede, queda. Hay que tratarlo como
-  cargado hasta medirlo.
+- **When the [flight is confirmed](#flight-confirmation)**, not before, and once at least `prepare_after_launch_ms`
+  passed since launch (0 in flight, so it charges on confirmation). On the rail the bank is empty: a knock, a mistake or
+  a software fault has nothing to light anything with. The confirmation comes a little over 1 s after ignition (H68),
+  and the bank reaches 8.8 V in 0.25 s, so it is ready seconds before apogee.
+- **It stays charged until apogee.** The 9 V battery makes up for what the capacitors lose (about 0.1 V/s).
+- **It recharges between the drogue and the main.**
+- **It stops charging on landing** (WAITING). The bank has no bleed resistor: whatever is left stays. It has to be
+  treated as charged until measured.
 
-**Cada disparo:**
+**Each firing:**
 
-1. **Carga** hasta `min_fire_v` (6 V). Si no llega en `max_charge_wait_ms` (2 s), dispara igual: es mejor intentarlo que no abrir.
-2. **Corta la carga** y espera `charge_off_settle_ms` (50 ms), para que la batería de 9 V no alimente el nicrom.
-3. **Prende el nicrom** durante `pulse_ms` (1 s). El banco se vacía en unos 100 ms.
-4. **Vuelve a cargar** para el otro nicrom.
+1. **Charges** up to `min_fire_v` (6 V). If it does not get there within `max_charge_wait_ms` (2 s), it fires anyway:
+   trying is better than not opening.
+2. **Cuts the charge** and waits `charge_off_settle_ms` (50 ms), so that the 9 V battery does not feed the nichrome.
+3. **Lights the nichrome** for `pulse_ms` (1 s). The bank empties in about 100 ms.
+4. **Charges again** for the other nichrome.
 
-**Garantías:**
+**Guarantees:**
 
-- **Nunca hay dos nicrom prendidos a la vez,** ni un nicrom con la carga prendida.
-- **Cada nicrom se enciende una sola vez.**
-- **Si el principal se pide durante el pulso del drogue, espera** al final del pulso y a la recarga. Con `main_delay_ms` en 2 s no
-  hace falta: el pulso del drogue termina a 1,05 s y el banco ya está cargado cuando llega el pedido.
+- **Never two nichromes on at once,** nor a nichrome with the charge on.
+- **Each nichrome lights only once.**
+- **If the main is requested during the drogue's pulse, it waits** for the end of the pulse and the recharge. With
+  `main_delay_ms` at 2 s it is not needed: the drogue's pulse ends at 1.05 s and the bank is already charged when the
+  request comes.
+- **After the last nichrome it stops charging,** so that nobody has to handle a charged bank when recovering the rocket.
 
-- **Después del último nicrom deja de cargar,** para que nadie tenga que manipular un banco cargado al recuperar el cohete.
+`GpioParachuteOutput`, which sets a pin high without charging anything, is still available for a LED on a breadboard.
 
-`GpioParachuteOutput`, que pone un pin en alto sin cargar nada, sigue disponible para un LED en una protoboard.
+### Bench rehearsal
 
-### Ensayo en el banco
+The `pico2-sd-rehearsal` env tests on the table the whole path up to the nichromes: the plug, the calibration, the
+launch detection, the bank's charge and both firings. **Never to fly.** It is the version without a barometer with three
+changes in `main.cpp`:
 
-El env `pico2-sd-ensayo` sirve para probar en la mesa todo el camino hasta los nicrom: el plug, la calibración, la detección del
-despegue, la carga del banco y los dos disparos. **Nunca para volar.** Es la versión sin barómetro con tres cambios en `main.cpp`:
-
-| Qué | Vuelo | Ensayo |
+| What | Flight | Rehearsal |
 |---|---|---|
-| Confirmación del vuelo | subir `confirm_alt_m` (10 m) | inmediata: un tirón con la mano alcanza |
-| Carga del banco | al confirmar el vuelo | a los **18 s** del despegue, 2 s antes del nicrom 1 (`prepare_after_launch_ms`) |
-| Drogue (nicrom 1) | apogeo por la IMU | **20 s** después del despegue (`APOGEE_TIMEOUT`) |
-| Principal (nicrom 2) | `main_delay_ms` después del apogeo | **2 s** después del nicrom 1 |
+| Flight confirmation | climb `confirm_alt_m` (10 m) | immediate: a pull by hand is enough |
+| Bank charge | on flight confirmation | **18 s** after launch, 2 s before nichrome 1 (`prepare_after_launch_ms`) |
+| Drogue (nichrome 1) | apogee by the IMU | **20 s** after launch (`APOGEE_TIMEOUT`) |
+| Main (nichrome 2) | `main_delay_ms` after apogee | **2 s** after nichrome 1 |
 
-El log dice `"target":"pico2-ensayo"` en su header, para no confundirlo con un vuelo.
+The log says `"target":"pico2-rehearsal"` in its header, so it is not mistaken for a flight. Logs from before the rename
+say `"pico2-ensayo"`.
 
-**Ojo:** una vez armada, cualquier tirón o golpe de más de `launch_g` durante `launch_ms` arranca la cuenta, y el plug ya no la frena.
-Para abortar, desconectar la batería de 9 V: el firmware espera la carga 2 s y pulsa igual, pero con el banco vacío no pasa nada.
+**Careful:** once armed, any pull or knock over `launch_g` for `launch_ms` starts the countdown, and the plug no longer
+stops it. To abort, disconnect the 9 V battery: the firmware waits 2 s for the charge and pulses anyway, but with the
+bank empty nothing happens.
 
-## Sin barómetro
+## Without a barometer
 
-El env `pico2-sd-imu` vuela solo con la IMU: el barómetro no se inicia, no se lee y no se loguea, y el autodiagnóstico no lo pide.
-Es para un vuelo de prueba cuyo objetivo es medir el apogeo, sin depender de a qué altura llegue el cohete. `main.cpp` lo elige
-con `use_baro` en `false`, y la versión con barómetro sigue igual.
+The `pico2-sd-imu` env flies with the IMU alone: the barometer is not started, read or logged, and the self-test does
+not ask for it. It is for a test flight whose goal is measuring the apogee, without depending on how high the rocket
+gets. `main.cpp` picks it with `use_baro` set to `false`, and the version with a barometer stays the same.
 
-| Qué | Con barómetro | Sin barómetro |
+| What | With a barometer | Without a barometer |
 |---|---|---|
-| Calibración | bias del giróscopo y `p0` | solo el bias del giróscopo |
-| Despegue | aceleración, o altura como respaldo | solo aceleración |
-| Apogeo | la altura baja `apogee_drop_m` | la velocidad vertical inercial deja de ser positiva (`APOGEE_IMU`) |
-| Principal | la altura baja de `main_alt_m` | `main_delay_ms` después del apogeo (`MAIN_DELAY`) |
-| Aterrizaje | altura estable y \|a\| ≈ 1 g | \|a\| ≈ 1 g y rotación por debajo de `landed_gyro_dps` durante `landed_window_ms` |
-| `alt_cm` del stream `status` | altura barométrica | altura inercial hasta el apogeo, y después queda fija en ese valor |
+| Calibration | gyroscope bias and `p0` | only the gyroscope bias |
+| Launch | acceleration, or altitude as a backup | acceleration only |
+| Apogee | the altitude drops `apogee_drop_m` | the inertial vertical velocity stops being positive (`APOGEE_IMU`) |
+| Main | the altitude drops below `main_alt_m` | `main_delay_ms` after apogee (`MAIN_DELAY`) |
+| Landing | steady altitude and \|a\| ≈ 1 g | \|a\| ≈ 1 g and rotation below `landed_gyro_dps` for `landed_window_ms` |
+| `alt_cm` in the `status` stream | barometric altitude | inertial altitude until apogee, and then it stays at that value |
 
-Los respaldos por tiempo (`apogee_timeout_ms` y `landed_timeout_ms`) son los mismos.
+The backups by time (`apogee_timeout_ms` and `landed_timeout_ms`) are the same.
 
-**Velocidad inercial** (`core/flight/inertial`):
+**Inertial velocity** (`core/flight/inertial`):
 
-1. **En la rampa:** con \|a\| a 1 g ± `pad_rest_tolerance_g`, toma la dirección de la gravedad con un filtro pasa-bajos y deja la
-   velocidad y la altura en 0. Solo esas muestras cuentan como gravedad: el empuje nunca.
-2. **Desde la primera muestra fuera del reposo:** gira la actitud con el giróscopo, ya sin bias, lleva la aceleración a la vertical,
-   le resta la gravedad medida en la rampa e integra. No depende de `launch_g`: el H68 arranca suave y vibra alrededor de 2 g, y
-   volver a cero en cada muestra por debajo perdía la velocidad del primer tramo. La velocidad vuelve a 0 solo si el cohete queda en
-   reposo `pad_rest_ms` seguidos, como después de un golpe que no llegó a ser despegue.
-3. **Resultado:**
-   - **Funciona montada de cualquier lado,** porque la vertical sale de la gravedad medida, no del montaje.
-   - **El error crece con el tiempo,** así que sirve para los segundos entre el despegue y el apogeo, no para el descenso.
-   - **En la simulación del cohete final (H68)** detectó el apogeo entre 0 y 0,2 s después del real, nunca antes, con 10 semillas. La
-     altura estimada quedó entre −1 % y +5 % de la real (207 a 219 m, contra 209,6 m). Con barómetro lo detecta unos 0,7 s tarde.
+1. **On the rail:** with \|a\| at 1 g ± `pad_rest_tolerance_g`, it takes gravity's direction with a low-pass filter and
+   keeps the velocity and the altitude at 0. Only those samples count as gravity: thrust never does.
+2. **From the first sample out of rest:** it rotates the attitude with the gyroscope, with its bias removed, brings the
+   acceleration to the vertical, subtracts the gravity measured on the rail and integrates. It does not depend on
+   `launch_g`: the H68 starts gently and vibrates around 2 g, and resetting on every sample below it lost the velocity of
+   the first stretch. The velocity goes back to 0 only if the rocket stays at rest for `pad_rest_ms` in a row, as after
+   a knock that did not become a launch.
+3. **Result:**
+   - **It works mounted any way round,** because the vertical comes from the measured gravity, not from the mounting.
+   - **The error grows with time,** so it is good for the seconds between launch and apogee, not for the descent.
+   - **In the simulation of the final rocket (H68)** it detected the apogee between 0 and 0.2 s after the real one,
+     never before, over 10 seeds. The estimated altitude was between −1 % and +5 % of the real one (207 to 219 m,
+     against 209.6 m). With a barometer it detects it about 0.7 s late.
 
-**Qué no hace:** el principal abre `main_delay_ms` después del *drogue*, sin importar la altura. Abrirlo tan arriba hace que el cohete
-derive más con el viento.
+**What it does not do:** the main opens `main_delay_ms` after the *drogue*, whatever the altitude. Opening it that high
+makes the rocket drift more with the wind.
 
-## Antes de conectar un paracaídas
+## Before connecting a parachute
 
-`main.cpp` usa `BankParachuteOutput`: con la batería de 9 V conectada, la placa enciende los nicrom. Con cargas de pólvora ya voló
-una vez, el 2026-11-22 ([informe](vuelos/README.md)).
+`main.cpp` uses `BankParachuteOutput`: with the 9 V battery connected, the board lights the nichromes. It has already
+flown once with black powder charges, on 2026-11-22 ([report](flights/README.md)).
 
-Hecho:
+Done:
 
-- **Exigir evidencia de vuelo:** ver [Confirmación del vuelo](#confirmación-del-vuelo).
-- **Disparar con el banco:** ver [Disparo con el banco](#disparo-con-el-banco). La secuencia completa se probó en la placa con
-  nicrom y sin pólvora, con el [ensayo en el banco](#ensayo-en-el-banco).
-- **Ajustar los tiempos y las alturas** al vuelo esperado del cohete final (H68), del modelo de OpenRocket del equipo.
+- **Require evidence of flight:** see [Flight confirmation](#flight-confirmation).
+- **Fire from the bank:** see [Firing from the bank](#firing-from-the-bank). The whole sequence was tested on the board
+  with nichrome and no powder, with the [bench rehearsal](#bench-rehearsal).
+- **Tune the times and altitudes** to the expected flight of the final rocket (H68), from the team's OpenRocket model.
 
-Falta, antes del próximo vuelo:
+Missing, before the next flight:
 
-- **No armar con la IMU fallando.** En el primer vuelo la placa armó con la IMU sin responder. La calibración termina cuando pasó
-  `calib_ms` y llegó al menos una muestra de la IMU, aunque sea la única. El autodiagnóstico solo mira si la IMU arrancó, no si
-  sigue respondiendo, así que la placa siguió armada 30 s sin IMU.
-- **Guardar en el log la tensión del banco, la de VSYS y los pulsos de disparo.** En el primer vuelo el main no explotó, y sin esos
-  datos no se puede saber si su nicrom recibió corriente.
-- **Reforzar la detección del apogeo con barómetro.** Un pico de presión breve después de `apogee_lockout_ms` puede disparar un
-  apogeo falso con el cohete todavía subiendo. En simulación ayudaron un veto con la velocidad integrada de la IMU y más muestras de
-  confirmación. La versión sin barómetro no tiene este problema.
-- **Seguridad física:** un corte físico de la energía de disparo, independiente del software y de la electrónica, y prueba de
-  continuidad de los nicrom. Nunca armar pirotecnia solo por software.
+- **Do not arm with a failing IMU.** In the first flight the board armed while the IMU was not answering. The
+  calibration ends once `calib_ms` passed and at least one IMU sample arrived, even if it is the only one. The self-test
+  only checks that the IMU started, not that it keeps answering, so the board stayed armed for 30 s without the IMU.
+- **Record the bank voltage, the VSYS voltage and the firing pulses in the log.** In the first flight the main did not
+  go off, and without that data there is no way to know whether its nichrome got current.
+- **Harden the apogee detection with a barometer.** A brief pressure spike after `apogee_lockout_ms` can trigger a false
+  apogee with the rocket still climbing. In simulation, a veto with the IMU's integrated velocity and more confirmation
+  samples helped. The version without a barometer does not have this problem.
+- **Physical safety:** a physical cut of the firing power, independent of the software and the electronics, and a
+  continuity test of the nichromes. Never arm pyrotechnics by software alone.
 
-## A futuro
+## Future
 
-- Dividir IN_FLIGHT en **propulsado** e **inercial**. Hace falta para el control en vuelo.
+- Split IN_FLIGHT into **powered** and **coasting**. It is needed for in-flight control.

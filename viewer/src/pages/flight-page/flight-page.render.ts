@@ -18,17 +18,17 @@ const STALE_AFTER_US = 2_000_000;
 
 /** The names of docs/state-machine.md. A state not listed here shows its name in the log */
 const STAGE_NAMES: Record<string, string> = {
-	POWERED_ON: 'Encendida',
-	ARMED: 'Armada',
-	IN_FLIGHT: 'En vuelo',
-	APOGEE: 'Apogeo',
-	STABILIZATION: 'Estabilización',
-	DESCENT: 'Descenso',
-	WAITING: 'En espera'
+	POWERED_ON: 'Powered on',
+	ARMED: 'Armed',
+	IN_FLIGHT: 'In flight',
+	APOGEE: 'Apogee',
+	STABILIZATION: 'Stabilization',
+	DESCENT: 'Descent',
+	WAITING: 'Waiting'
 };
 
-const STABILIZATION_PARACHUTE = { label: '1', title: 'Paracaídas de estabilización' };
-const DESCENT_PARACHUTE = { label: '2', title: 'Paracaídas de descenso' };
+const STABILIZATION_PARACHUTE = { label: '1', title: 'Stabilization parachute' };
+const DESCENT_PARACHUTE = { label: '2', title: 'Descent parachute' };
 
 /** The parachute that acts in each state. The log records the order to open, not the opening */
 const PARACHUTE_BY_STAGE: Record<string, HandlerParachuteIcon> = {
@@ -37,19 +37,19 @@ const PARACHUTE_BY_STAGE: Record<string, HandlerParachuteIcon> = {
 	DESCENT: DESCENT_PARACHUTE
 };
 
-const SENSOR_NAMES: Record<string, string> = { MPU6050: 'IMU', BMP280: 'Barómetro' };
+const SENSOR_NAMES: Record<string, string> = { MPU6050: 'IMU', BMP280: 'Barometer' };
 
 const SI_COLUMNS: Record<string, { label: string; unit: string; decimals: number }> = {
-	ax_ms2: { label: 'Acel. x', unit: 'm/s²', decimals: 2 },
-	ay_ms2: { label: 'Acel. y', unit: 'm/s²', decimals: 2 },
-	az_ms2: { label: 'Acel. z', unit: 'm/s²', decimals: 2 },
-	a_g: { label: 'Acel. total', unit: 'g', decimals: 2 },
-	gx_rads: { label: 'Giro x', unit: 'rad/s', decimals: 3 },
-	gy_rads: { label: 'Giro y', unit: 'rad/s', decimals: 3 },
-	gz_rads: { label: 'Giro z', unit: 'rad/s', decimals: 3 },
-	p_pa: { label: 'Presión', unit: 'Pa', decimals: 1 },
-	t_c: { label: 'Temperatura', unit: '°C', decimals: 2 },
-	alt_m: { label: 'Altura', unit: 'm', decimals: 2 }
+	ax_ms2: { label: 'Accel. x', unit: 'm/s²', decimals: 2 },
+	ay_ms2: { label: 'Accel. y', unit: 'm/s²', decimals: 2 },
+	az_ms2: { label: 'Accel. z', unit: 'm/s²', decimals: 2 },
+	a_g: { label: 'Total accel.', unit: 'g', decimals: 2 },
+	gx_rads: { label: 'Gyro x', unit: 'rad/s', decimals: 3 },
+	gy_rads: { label: 'Gyro y', unit: 'rad/s', decimals: 3 },
+	gz_rads: { label: 'Gyro z', unit: 'rad/s', decimals: 3 },
+	p_pa: { label: 'Pressure', unit: 'Pa', decimals: 1 },
+	t_c: { label: 'Temperature', unit: '°C', decimals: 2 },
+	alt_m: { label: 'Altitude', unit: 'm', decimals: 2 }
 };
 
 /** A sensor as the panel lists it: the id keeps its card when the readings change */
@@ -78,7 +78,7 @@ export function viewStageSteps(flight: Flight, currentUs: number): Array<Stepper
 }
 
 function stageDetail(enteredUs: number | undefined, reason: string | undefined): string {
-	if (enteredUs === undefined) return 'No se alcanzó en este log';
+	if (enteredUs === undefined) return 'Not reached in this log';
 
 	return `${formatSeconds(enteredUs)}${reason ? ` · ${reason}` : ''}`;
 }
@@ -90,7 +90,7 @@ export function viewSensorCards(flight: Flight, currentUs: number): Array<Sensor
 		const title = SENSOR_NAMES[track.stream.model ?? ''] ?? track.stream.name;
 
 		const sample = latestSample(track.samples, currentUs);
-		if (!sample) return { id, title, readings: [], note: 'Todavía sin datos' };
+		if (!sample) return { id, title, readings: [], note: 'No data yet' };
 
 		const ageUs = currentUs - sample.timeUs;
 		const stale = ageUs > STALE_AFTER_US;
@@ -100,8 +100,8 @@ export function viewSensorCards(flight: Flight, currentUs: number): Array<Sensor
 			title,
 			readings: viewReadings(track, sample),
 			note: stale
-				? `Sin datos nuevos desde hace ${formatSeconds(ageUs, 1)}`
-				: `Muestra de ${formatSeconds(sample.timeUs, 3)}`,
+				? `No new data for ${formatSeconds(ageUs, 1)}`
+				: `Sample from ${formatSeconds(sample.timeUs, 3)}`,
 			noteWarning: stale
 		};
 	});
@@ -121,7 +121,7 @@ function viewReadings({ stream }: SensorTrack, sample: SensorSample): Array<Read
 }
 
 function viewSiReading(column: string, value: number | undefined): Reading {
-	if (column === 'saturated') return { label: 'Saturado', value: value ? 'sí' : 'no' };
+	if (column === 'saturated') return { label: 'Saturated', value: value ? 'yes' : 'no' };
 
 	const format = SI_COLUMNS[column];
 	if (!format) return { label: column, value: value === undefined ? '—' : String(value) };
@@ -143,7 +143,7 @@ export function viewTimeline(flight: Flight, currentUs: number): TimelineView {
 		max: flight.startUs + rangeUs,
 		step: SLIDER_STEP_US,
 		value: currentUs,
-		label: 'Línea de tiempo',
+		label: 'Timeline',
 		valueText: formatSeconds(currentUs),
 		marks: flight.transitions.map((transition) => ({
 			position: rangeUs > 0 ? (transition.timeUs - flight.startUs) / rangeUs : 0,
@@ -154,14 +154,14 @@ export function viewTimeline(flight: Flight, currentUs: number): TimelineView {
 
 /** The button of the playback bar, with everything but what it does when pressed */
 export function viewPlaybackToggle(playing: boolean): Omit<HandlerButtonIcon, 'onClick'> {
-	return playing ? { icon: 'pause', title: 'Pausar' } : { icon: 'play_arrow', title: 'Reproducir' };
+	return playing ? { icon: 'pause', title: 'Pause' } : { icon: 'play_arrow', title: 'Play' };
 }
 
 /** The button that shows the axes of the log, with everything but what it does when pressed */
 export function viewAxesToggle(visible: boolean): Omit<HandlerButtonIcon, 'onClick'> {
 	return {
 		icon: 'deployed_code',
-		title: visible ? 'Ocultar Ejes' : 'Mostrar Ejes',
+		title: visible ? 'Hide Axes' : 'Show Axes',
 		pressed: visible
 	};
 }
@@ -191,7 +191,7 @@ export function viewFlightOrigin(flight: Flight): FlightOriginView {
 	const details = [simulated ? undefined : firmware?.target, firmware?.git];
 
 	return {
-		badge: simulated ? 'Vuelo Simulado' : undefined,
+		badge: simulated ? 'Simulated Flight' : undefined,
 		details: details.filter(Boolean).join(' · ')
 	};
 }
@@ -200,7 +200,7 @@ export function viewFlightOrigin(flight: Flight): FlightOriginView {
 export function viewLogDamage(flight: Flight): string | undefined {
 	if (flight.discardedBytes === 0 && flight.incompleteTailBytes === 0) return undefined;
 
-	return `Log dañado: ${flight.discardedBytes} bytes descartados y ${flight.incompleteTailBytes} bytes incompletos al final.`;
+	return `Damaged log: ${flight.discardedBytes} bytes dropped and ${flight.incompleteTailBytes} incomplete bytes at the end.`;
 }
 
 /** The warning about a log older than what the viewer reads safely, or `undefined` if it is not */
@@ -208,5 +208,5 @@ export function viewLogVersion(flight: Flight): string | undefined {
 	const { formatVersion } = flight.header;
 	if (formatVersion >= SUPPORTED_VERSION) return undefined;
 
-	return `Log en una versión anterior del formato (${formatVersion}; este visor lee la ${SUPPORTED_VERSION}). Sus valores pueden ser incorrectos.`;
+	return `Log in an earlier version of the format (${formatVersion}; this viewer reads ${SUPPORTED_VERSION}). Its values may be wrong.`;
 }

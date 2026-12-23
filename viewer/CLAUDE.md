@@ -83,7 +83,7 @@ abbreviation; sub-parts are hyphenated suffixes: `.stepper`, `.stepper-marker`.
 vertical ones. Anything that must take up the available room gets `flex-main-container`, never a
 hardcoded size.
 
-**Comments.** In English, while the interface is in Spanish. `/** ... */` without `@param` or
+**Comments.** In English, like the interface. `/** ... */` without `@param` or
 `@returns`, saying what the signature cannot.
 
 **Types.** `type` rather than `interface`, and `Array<T>` rather than `T[]`.

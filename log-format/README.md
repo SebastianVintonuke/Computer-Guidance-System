@@ -1,44 +1,44 @@
 # log-format
 
-Definición del formato de log de vuelo, independiente de cualquier lenguaje. Está fuera de `firmware/` porque
-lo usan varios programas:
+Definition of the flight log format, independent of any language. It lives outside `firmware/` because several programs
+use it:
 
-| Programa | Rol | Implementación |
+| Program | Role | Implementation |
 |---|---|---|
-| Firmware (C++) | escribe | `firmware/lib/cgslog/` |
-| Herramientas (TypeScript) | leen | `tools/` |
-| Visor web | lee | `viewer/`, con el decoder de `tools/` |
-| Simulador de replay (etapa futura) | lee | — |
+| Firmware (C++) | writes | `firmware/lib/cgslog/` |
+| Tools (TypeScript) | read | `tools/` |
+| Web viewer | reads | `viewer/`, with the decoder in `tools/` |
+| Replay simulator (future stage) | reads | — |
 
-## Contenido
+## Contents
 
-- [SPEC.md](SPEC.md): el contenedor (header JSON, registros, CRC, reglas del lector y versionado). Es la fuente
-  de verdad.
-- [sensors/](sensors/): un documento por modelo de sensor, con campos crudos, configuración, conversión a SI y
-  vectores de prueba.
-- [fixtures/](fixtures/): archivos `.BIN` de referencia, cada uno con un `.expected.json` que dice qué tiene
-  que decodificar. Los genera el writer del firmware en los tests nativos (paso 1.3 del
-  [roadmap](../docs/roadmap.md)).
+- [SPEC.md](SPEC.md): the container (JSON header, records, CRC, reader rules and versioning). It is the source of truth.
+- [sensors/](sensors/): one document per sensor model, with raw fields, configuration, conversion to SI and test
+  vectors.
+- [fixtures/](fixtures/): reference `.BIN` files, each with a `.expected.json` that says what it has to decode to. The
+  firmware's writer generates them in the native tests (step 1.3 of the [roadmap](../docs/roadmap.md)).
 
 Fixtures:
 
-| Archivo | Prueba |
+| File | Tests |
 |---|---|
-| `minimal.BIN` | header + un registro de cada stream |
-| `truncated.BIN` | el último registro cortado a la mitad (corte de energía) |
-| `corrupt.BIN` | bytes basura y un CRC inválido en el medio (resincronización) |
+| `minimal.BIN` | header + one record of each stream |
+| `truncated.BIN` | the last record cut in half (power cut) |
+| `corrupt.BIN` | garbage bytes and an invalid CRC in the middle (resynchronization) |
 
-Cada `make test` los vuelve a generar, y salen idénticos mientras no cambie el writer. Cada `.expected.json` tiene
-`format_version`, `header_size`, `session`, `records` (los registros válidos, en orden, con sus valores crudos),
-`discarded_bytes` (los descartados al resincronizar) e `incomplete_tail_bytes` (el registro incompleto del final).
+Every `make test` generates them again, and they come out identical as long as the writer does not change. Each
+`.expected.json` has `format_version`, `header_size`, `session`, `records` (the valid records, in order, with their raw
+values), `discarded_bytes` (the ones dropped while resynchronizing) and `incomplete_tail_bytes` (the incomplete record
+at the end).
 
-## Cómo cambiar el formato
+## How to change the format
 
-1. Editar [SPEC.md](SPEC.md). Si cambia el contenedor, subir `format_version`; si solo se agregan streams o
-   campos, no hace falta.
-2. Actualizar [constants.jsonc](../shared/constants.jsonc) si cambia un valor del contenedor, el writer en C++ y regenerar los fixtures.
-3. Actualizar el decoder en TypeScript hasta que lea los fixtures nuevos. Los logs de versiones anteriores se abren con una
-   advertencia ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)).
-4. Todo en el mismo commit.
+1. Edit [SPEC.md](SPEC.md). If the container changes, bump `format_version`; if only streams or fields are added, there
+   is no need.
+2. Update [constants.jsonc](../shared/constants.jsonc) if a container value changes, update the C++ writer and
+   regenerate the fixtures.
+3. Update the TypeScript decoder until it reads the new fixtures. Logs from earlier versions open with a warning
+   ([ADR 0009](../docs/adr/0009-older-log-versions-with-a-warning.md)).
+4. All in the same commit.
 
-Para agregar un sensor nuevo, se agrega `sensors/<modelo>.md` y sus convertidores. El contenedor no cambia.
+To add a new sensor, add `sensors/<model>.md` and its converters. The container does not change.

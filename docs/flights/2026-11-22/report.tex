@@ -1,0 +1,198 @@
+\documentclass[9pt,a4paper,twocolumn,twoside]{template/document}
+
+\usepackage[english]{babel}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+
+\pgfplotsset{compat=1.18}
+% Where each event's number goes relative to its point, in each chart, so that they do not overlap. It is the side of
+% the number that touches the point: "south" puts it above, "north west" below and to the right.
+\newcommand{\anchorThreeD}[1]{\ifcase#1\or north\or west\or east\or west\or east\or south east\or south west\or
+	north west\or west\or south east\fi}
+\newcommand{\anchorAltitude}[1]{\ifcase#1\or north\or south\or south east\or north west\or south east\or south east\or
+	south west\or north west\or south west\or south east\fi}
+\newcommand{\anchorVelocity}[1]{\ifcase#1\or north\or south east\or south east\or south east\or north west\or
+	south east\or south west\or north west\or north\or south east\fi}
+\newcommand{\anchorAcceleration}[1]{\ifcase#1\or south east\or south east\or south\or south west\or north west\or
+	north east\or north west\or west\or north\or south east\fi}
+
+\pgfplotsset{
+	event/.style={only marks, mark=*, mark size=1.8pt, black,
+		nodes near coords, point meta=explicit symbolic,
+		visualization depends on={value \thisrow{n} \as \eventNumber},
+		every node near coord/.style={font=\footnotesize\bfseries, anchor=#1{\eventNumber}, inner sep=1.5pt,
+			fill=white, fill opacity=0.75, text opacity=1}},
+}
+
+% Subsections closer together than in the template, so that everything fits on one page.
+\titlespacing*{\subsection}{0pt}{1.6ex plus 2pt minus 1pt}{0.4ex}
+
+\input{data.tex}
+
+%----------------------------------------------------------
+% Title
+%----------------------------------------------------------
+
+\doctype{Flight Report}
+\title{Flight of the Argentum 1 Rocket: \mbox{Launch with ACEMA}}
+\logo{logo-argentum}
+
+%----------------------------------------------------------
+% Authors
+%----------------------------------------------------------
+
+\author[]{Flight computer, firmware \texttt{pico2-vuelo} (\texttt{6cd7c29})}
+
+%----------------------------------------------------------
+% Footer
+%----------------------------------------------------------
+
+\journalname{UBA | Faculty of Engineering}
+\footerlogo{logo_fiuba_big}
+\journal{Argentum Rocket}
+\theday{22 November 2026}
+
+%----------------------------------------------------------
+% Abstract
+%----------------------------------------------------------
+
+\abstracttitle{Abstract}
+\begin{abstract}
+	The flight computer has no barometer or GPS in this version. Everything below comes from integrating the IMU
+	(accelerometer and gyroscope, 100 samples per second) from motor ignition, with the same method the firmware uses in
+	flight. Time $t = 0$ is motor ignition.
+
+	% In braces: the template takes the abstract up to the first \end it finds outside them.
+	{\begin{itemize}
+		\item Estimated maximum altitude: \textbf{\maxAltitude~m} at \tMaxAltitude~s. OpenRocket predicted 211~m.
+		\item Maximum speed: \maxSpeed~m/s. Maximum acceleration: \maxAccel~g. Burn: about \tBurn~s.
+		\item The firmware detected the apogee on time and gave the order to the drogue. The charge went off
+		      (peak of \aBlast~g), but the parachute did not slow the rocket down.
+		\item The order to the main was given 2~s later, but no blast is recorded.
+		\item The rocket fell freely, spinning, at about 25~m/s. On impact the SD card reader came off the board
+		      and the record ends at \tFinal~s.
+	\end{itemize}}
+\end{abstract}
+
+%----------------------------------------------------------
+
+\begin{document}
+
+\maketitle
+\thispagestyle{firststyle}
+
+\begin{table}[H]
+	\centering
+	\caption{Flight events. $v_z$ is the vertical velocity, positive upward, and $a$ is the acceleration the IMU
+	measures (1~g at rest, 0~g in free fall).}
+	\label{tab:events}
+	\adjustbox{max width=\columnwidth}{\pgfplotstabletypeset[
+		col sep=comma,
+		string type,
+		columns={n, event, t, z, vz, ag},
+		columns/n/.style={column name={\#}, column type=r},
+		columns/event/.style={column name={Event}, column type=l},
+		columns/t/.style={column name={$t$ (s)}, column type=r},
+		columns/z/.style={column name={Altitude (m)}, column type=r},
+		columns/vz/.style={column name={$v_z$ (m/s)}, column type=r},
+		columns/ag/.style={column name={$a$ (g)}, column type=r},
+		every head row/.style={before row=\toprule, after row=\midrule},
+		every last row/.style={after row=\bottomrule},
+	] {events.csv}}
+\end{table}
+
+\section*{Flight analysis}
+
+\subsection*{Ascent}
+The trajectory was not vertical: by apogee the rocket had moved about \dHorizApogee~m horizontally and the body was
+tilted about 70° from the vertical. This, together with a shorter burn than the model's, explains why it reached
+\maxAltitude~m and not OpenRocket's 211~m.
+
+\subsection*{Apogee}
+The firmware detected the apogee 0.04~s after the maximum altitude the IMU itself estimated. The detection and the
+order to the drogue worked as expected.
+
+\subsection*{Drogue}
+The charge went off 0.28~s after the order: the time the nichrome takes to light the powder. After the blast the
+measured acceleration stays near 0~g for almost 2~s: the rocket stayed in free fall, so the parachute did not come out
+or did not open.
+
+\subsection*{Main}
+After the order to the main there is no jolt in the acceleration; the maximum until the end is 2.1~g. The main's charge
+did not go off.
+
+\subsection*{Descent}
+Without parachutes the rocket fell at about 25~m/s spinning at about 400~°/s, and reached the ground 15~s after
+ignition. With the parachutes, OpenRocket predicted about 30~s.
+
+% The charts take the right column, in a single block so that they do not split.
+\newpage
+
+\begin{figure}[H]
+	\pgfplotsset{
+		every axis/.append style={font=\scriptsize},
+		every node near coord/.append style={font=\scriptsize\bfseries},
+	}
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			scale only axis, width=6.3cm, height=5.8cm,
+			view={130}{22},
+			xlabel={$x$ (m)}, ylabel={$y$ (m)}, zlabel={Altitude (m)},
+			zmin=-5, zmax=170,
+			grid=major, grid style={gray!25},
+			colormap/viridis, colorbar, point meta min=0, point meta max=15,
+			colorbar style={ylabel={Time (s)}, width=0.2cm},
+		]
+			% Shadow on the ground.
+			\addplot3[gray!50, line width=0.8pt, forget plot]
+				table[x=x, y=y, z expr=0, col sep=comma] {trajectory.csv};
+			% Trajectory, colored by time.
+			\addplot3[mesh, line width=1.2pt, point meta=\thisrow{t}]
+				table[x=x, y=y, z=z, col sep=comma] {trajectory.csv};
+			% Vertical lines from each event down to the ground.
+			\addplot3[quiver={u=0, v=0, w=-\thisrow{z}}, densely dashed, gray, forget plot, mark=none]
+				table[x=x, y=y, z=z, col sep=comma] {events.csv};
+			\addplot3[event=\anchorThreeD] table[x=x, y=y, z=z, meta=n, col sep=comma] {events.csv};
+		\end{axis}
+	\end{tikzpicture}
+	\caption{Flight trajectory. The numbers are the events in table~\ref{tab:events}.}
+	\label{fig:3d}
+
+	\vspace{8pt}
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			name=altitude, scale only axis, width=7.4cm, height=2.2cm,
+			ylabel={Altitude (m)}, xmin=0, xmax=15.2, ymin=-35, ymax=195,
+			xticklabels={}, grid=major, grid style={gray!25},
+		]
+			\addplot[blue!70!black, thick] table[x=t, y=z, col sep=comma] {trajectory.csv};
+			\addplot[event=\anchorAltitude] table[x=t, y=z, meta=n, col sep=comma] {events.csv};
+		\end{axis}
+		\begin{axis}[
+			name=velocity, at={(altitude.south)}, anchor=north, yshift=-0.15cm,
+			scale only axis, width=7.4cm, height=1.4cm,
+			ylabel={$v_z$ (m/s)}, xmin=0, xmax=15.2, ymin=-40, ymax=70,
+			xticklabels={}, grid=major, grid style={gray!25},
+		]
+			\addplot[red!70!black, thick] table[x=t, y=vz, col sep=comma] {trajectory.csv};
+			\addplot[event=\anchorVelocity] table[x=t, y=vz, meta=n, col sep=comma] {events.csv};
+		\end{axis}
+		\begin{axis}[
+			at={(velocity.south)}, anchor=north, yshift=-0.15cm,
+			scale only axis, width=7.4cm, height=1.4cm,
+			xlabel={Time since ignition (s)}, ylabel={$a$ (g)}, xmin=0, xmax=15.2, ymin=-4.5, ymax=12,
+			grid=major, grid style={gray!25},
+		]
+			\addplot[green!40!black, thick] table[x=t, y=ag, col sep=comma] {trajectory.csv};
+			\addplot[event=\anchorAcceleration] table[x=t, y=ag, meta=n, col sep=comma] {events.csv};
+		\end{axis}
+	\end{tikzpicture}
+	\caption{Altitude, vertical velocity and measured acceleration over time. The acceleration shows the burn (from 0
+	to \tBurn~s) and the blast of the drogue's charge (event~8).}
+	\label{fig:time}
+\end{figure}
+
+\end{document}

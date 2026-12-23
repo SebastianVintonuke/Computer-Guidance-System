@@ -852,7 +852,7 @@ class TestFlightStateMachine {
 		}
 
 		static void benchRehearsalFiresByTime() {
-			// The settings of the pico2-sd-ensayo env, in targets/pico2/main.cpp.
+			// The settings of the pico2-sd-rehearsal env, in targets/pico2/main.cpp.
 			flight::Config config = imuOnly();
 			config.confirm_alt_m = -1000.0f;
 			config.prepare_after_launch_ms = 18000;

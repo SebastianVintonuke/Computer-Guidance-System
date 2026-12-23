@@ -7,7 +7,7 @@
 /// Pure logic of firing the charges from one capacitor bank: when to charge it, when to cut the charge and when to
 /// pulse each igniter. It does no I/O: the caller reads the bank and applies the command.
 ///
-/// Spec: "Disparo con el banco" in docs/state-machine.md
+/// Spec: "Firing from the bank" in docs/state-machine.md
 namespace firing {
 
 /// Igniters on the bank: 0 opens the drogue, 1 the main.

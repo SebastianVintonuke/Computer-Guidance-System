@@ -1,67 +1,69 @@
 # tools
 
-Herramientas de PC en TypeScript. Requieren Node 24 o más nuevo, que ejecuta TypeScript directamente: para usarlas no
-hace falta instalar ni compilar nada.
+PC tools in TypeScript. They require Node 24 or newer, which runs TypeScript directly: nothing has to be installed or
+built to use them.
 
-## Decoder de logs
+## Log decoder
 
-Lee un log según [SPEC.md](../log-format/SPEC.md), de un archivo o de un pipe. En el mismo formato se ven un `.BIN` y una
-placa en vivo.
+Reads a log according to [SPEC.md](../log-format/SPEC.md), from a file or from a pipe. A `.BIN` and a live board show up
+in the same format.
 
 ```bash
-cgs decode CGS00001.BIN              # una línea de texto por registro
-cgs decode CGS00001.BIN --out vuelo/ # un CSV por stream: vuelo/imu0.csv, vuelo/baro0.csv, ...
-cat CGS00001.BIN | cgs decode        # lo mismo, por un pipe
+cgs decode CGS00001.BIN               # one line of text per record
+cgs decode CGS00001.BIN --out flight/ # one CSV per stream: flight/imu0.csv, flight/baro0.csv, ...
+cat CGS00001.BIN | cgs decode         # the same, through a pipe
 ```
 
-`cgs` es `node --disable-warning=ExperimentalWarning tools/src/cli.ts`, desde la raíz del repo. Cada registro es una línea
-con su tiempo en segundos, su stream, sus valores crudos (los enums y los bits, por nombre) y sus valores en SI:
+`cgs` is `node --disable-warning=ExperimentalWarning tools/src/cli.ts`, from the repo root. Each record is a line with
+its time in seconds, its stream, its raw values (enums and bits, by name) and its SI values:
 
 ```text
 1.000000 imu0 ax=0 ay=0 az=2048 gx=0 gy=0 gz=164 | ax_ms2=0.0000 ay_ms2=0.0000 az_ms2=9.8066 gx_rads=0.0000 gy_rads=0.0000 gz_rads=0.1745 a_g=1.0000 saturated=0
 1.020000 state from=POWERED_ON to=ARMED reason=ARM_SWITCH_ON
 ```
 
-Las líneas salen por stdout, así que se pueden filtrar con pipes. Al terminar, por stderr, sale un resumen con la cantidad
-de registros por stream, el hueco de tiempo más largo y los bytes descartados.
+The lines go to stdout, so they can be filtered with pipes. At the end, on stderr, comes a summary with the number of
+records per stream, the longest time gap and the dropped bytes.
 
-Un log de una versión anterior del formato se intenta leer igual, con una advertencia por stderr, porque sus valores pueden ser
-incorrectos ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)). Uno de una versión más nueva se rechaza.
+A log from an earlier version of the format is still read, with a warning on stderr, because its values may be wrong
+([ADR 0009](../docs/adr/0009-older-log-versions-with-a-warning.md)). One from a newer version is rejected.
 
-**Error conocido:** el tiempo de la placa (`micros()`) vuelve a 0 cada 71,6 min, y el decoder corrige ese salto por separado en
-cada stream. En un log más largo, los streams poco frecuentes (`state`, `calib`) pueden quedar corridos en múltiplos de
-4294,967 s. Hay que corregirlo en un solo reloj, en el orden del archivo, como se hizo en el análisis del
-[primer vuelo](../docs/vuelos/README.md).
+**Known bug:** the board's time (`micros()`) wraps back to 0 every 71.6 min, and the decoder corrects that jump
+separately for each stream. In a longer log, the rare streams (`state`, `calib`) can end up shifted by multiples of
+4294.967 s. It has to be corrected on a single clock, in file order, as the analysis of the
+[first flight](../docs/flights/README.md) did.
 
-## Ver una placa en vivo
+## Watching a board live
 
-`make monitor` pone el puerto en modo binario y lo conecta al decoder. Para filtrar o guardar, se arma el pipe a mano:
+`make monitor` puts the port in binary mode and connects it to the decoder. To filter or save, build the pipe by hand:
 
 ```bash
 (stty raw -echo; exec cat) < /dev/ttyACM0 | cgs decode | grep --line-buffered -E ' (state|status) '
-(stty raw -echo; exec cat) < /dev/ttyACM0 | tee vuelo.BIN | cgs decode
+(stty raw -echo; exec cat) < /dev/ttyACM0 | tee flight.BIN | cgs decode
 ```
 
-El firmware envía el header una sola vez al arrancar. Por eso hay que abrir el pipe antes de que pasen los 30 s que la
-placa espera, y si se cierra, hay que reiniciar la placa para volver a leerla.
+The firmware sends the header only once, at boot. That is why the pipe has to be opened before the 30 s the board waits
+run out, and if it closes, the board has to be restarted to read it again.
 
-## Estructura
+## Structure
 
-- **Decoder genérico** ([decoder.ts](src/decoder.ts)): lee cualquier stream a partir del header, sin conocer el sensor,
-  aunque los bytes lleguen de a pedazos. No depende de Node, porque el [visor web](../viewer/README.md) lo usa en el navegador.
-- **Convertidores por modelo** ([models/](src/models/)): uno por cada documento de [sensors/](../log-format/sensors/).
-  [convert.ts](src/convert.ts) les pasa el bias y la presión de referencia del stream `calib`.
-- **Formato de salida** ([format.ts](src/format.ts)) y **CLI** ([cli.ts](src/cli.ts)).
-- **Constantes** ([generated_constants.ts](src/generated_constants.ts)): generadas desde [constants.jsonc](../shared/constants.jsonc).
-  No incluye la configuración de vuelo, que siempre se lee del header del log.
+- **Generic decoder** ([decoder.ts](src/decoder.ts)): reads any stream from the header, without knowing the sensor, even
+  if the bytes arrive in pieces. It does not depend on Node, because the [web viewer](../viewer/README.md) uses it in the
+  browser.
+- **Per-model converters** ([models/](src/models/)): one for each document in [sensors/](../log-format/sensors/).
+  [convert.ts](src/convert.ts) passes them the bias and the reference pressure from the `calib` stream.
+- **Output format** ([format.ts](src/format.ts)) and **CLI** ([cli.ts](src/cli.ts)).
+- **Constants** ([generated_constants.ts](src/generated_constants.ts)): generated from
+  [constants.jsonc](../shared/constants.jsonc). They do not include the flight configuration, which is always read from
+  the log's header.
 
 ## Tests
 
-Los tests corren contra [fixtures/](../log-format/fixtures/) y contra los vectores de prueba de cada sensor.
+The tests run against [fixtures/](../log-format/fixtures/) and against each sensor's test vectors.
 
 ```bash
-make test                     # desde la raíz: primero el firmware, que regenera los fixtures
-npm --prefix tools test       # solo el decoder
-npm --prefix tools install    # una vez, para poder verificar tipos
-npm --prefix tools run check  # verifica tipos con tsc
+make test                     # from the root: the firmware first, which regenerates the fixtures
+npm --prefix tools test       # only the decoder
+npm --prefix tools install    # once, to be able to check types
+npm --prefix tools run check  # checks types with tsc
 ```

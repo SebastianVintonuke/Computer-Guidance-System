@@ -1,21 +1,21 @@
-# 0001 — Monorepo con una carpeta por sistema
+# 0001 — Monorepo with one folder per system
 
-- Estado: Aceptado
-- Fecha: 2026-10-30
+- Status: Accepted
+- Date: 2026-10-30
 
-## Contexto
+## Context
 
-El proyecto tiene varios sistemas que dependen entre sí: el firmware de vuelo, el formato de log, las
-herramientas de PC y, más adelante, el simulador y el visor web. Un cambio en el formato de log toca el writer
-del firmware, el decoder y los fixtures al mismo tiempo. Hay una sola persona desarrollando.
+The project has several systems that depend on each other: the flight firmware, the log format, the PC tools and,
+later, the simulator and the web viewer. A change to the log format touches the firmware's writer, the decoder and the
+fixtures at the same time. One person is developing it.
 
-## Decisión
+## Decision
 
-Un único repositorio con una carpeta de primer nivel por sistema: `firmware/`, `log-format/`, `tools/`,
-`hardware/` y `docs/`. Cada carpeta tiene su propio sistema de build (PlatformIO, Node) y su README.
+A single repository with one top-level folder per system: `firmware/`, `log-format/`, `tools/`, `hardware/` and
+`docs/`. Each folder has its own build system (PlatformIO, Node) and its own README.
 
-## Consecuencias
+## Consequences
 
-- Un cambio de formato se hace en un solo commit que actualiza la spec, el writer, el decoder y los fixtures.
-- Los toolchains de C++ y de Node conviven sin mezclarse: cada uno vive en su carpeta.
-- Cuando haya CI, conviene filtrar por rutas para no compilar el firmware si solo cambió `tools/`.
+- A format change is made in a single commit that updates the spec, the writer, the decoder and the fixtures.
+- The C++ and Node toolchains live side by side without mixing: each one stays in its folder.
+- Once there is CI, it should filter by path so that the firmware is not built when only `tools/` changed.

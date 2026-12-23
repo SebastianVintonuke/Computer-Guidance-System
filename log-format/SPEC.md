@@ -1,55 +1,53 @@
-# Formato de log CGS — especificación v1
+# CGS log format — specification v1
 
-Estado: **borrador** (etapa 1). Fuente de verdad del formato. El writer del firmware
-(`firmware/lib/cgslog/`) y el decoder de las herramientas (`tools/`) implementan este documento y se validan
-contra los archivos de [fixtures/](fixtures/).
+Status: **draft** (stage 1). The source of truth for the format. The firmware's writer (`firmware/lib/cgslog/`) and the
+tools' decoder (`tools/`) implement this document and are validated against the files in [fixtures/](fixtures/).
 
-## 1. Principios
+## 1. Principles
 
-1. **Autodescriptivo.** El archivo explica su propio contenido. Un decoder que nunca vio un sensor igual puede
-   leer sus registros.
-2. **Datos crudos.** Se guardan las cuentas tal como las entrega cada sensor, más todo lo necesario para
-   convertirlas a unidades físicas. La conversión se hace a bordo (para decidir) y en la PC (para analizar),
-   nunca "en el log".
-3. **Contenedor y contenido separados.** Esta spec define solo el contenedor: header, registros y tipos. Qué
-   sensores hay y qué campos tienen lo declara el firmware en el header. La forma de convertir cada modelo a SI
-   está en [sensors/](sensors/).
-4. **Header vs. registros.** El header contiene lo que se sabe al abrir el archivo (firmware, sensores,
-   configuración, calibración de fábrica, umbrales). Lo que se descubre después va como registro: calibración
-   en la rampa, transiciones de estado y estimaciones.
+1. **Self-describing.** The file explains its own contents. A decoder that has never seen a given sensor can read its
+   records.
+2. **Raw data.** The counts are stored as each sensor delivers them, plus everything needed to convert them to physical
+   units. The conversion is done on board (to decide) and on the PC (to analyze), never "in the log".
+3. **Container and contents kept apart.** This spec defines only the container: header, records and types. Which
+   sensors there are and which fields they have is declared by the firmware in the header. How to convert each model to
+   SI is in [sensors/](sensors/).
+4. **Header vs. records.** The header holds what is known when the file is opened (firmware, sensors, configuration,
+   factory calibration, thresholds). What is learned later goes in as a record: calibration on the rail, state
+   transitions and estimates.
 
-## 2. Estructura del archivo
+## 2. File structure
 
 ```
-offset          contenido
-0               magic "CGSL" (4 bytes ASCII)
+offset          contents
+0               magic "CGSL" (4 ASCII bytes)
 4               format_version  u16
-6               header_size     u16   (bytes totales del header, múltiplo de 512)
-8               JSON UTF-8 terminado en '\0', relleno con 0x00 hasta header_size
-header_size     registros, uno detrás de otro, hasta el fin del archivo
+6               header_size     u16   (total header bytes, a multiple of 512)
+8               UTF-8 JSON terminated by '\0', padded with 0x00 up to header_size
+header_size     records, one after another, until the end of the file
 ```
 
-- Todos los enteros multibyte son **little-endian**. RP2350 y ESP32 lo son nativamente.
-- `header_size` es múltiplo de 512 para que los registros empiecen alineados a un sector de una SD. Si el JSON
-  no entra en 512 bytes, se usan 1024, 1536, etc.
-- `format_version` vale `1` para esta spec.
+- All multibyte integers are **little-endian**. The RP2350 and the ESP32 are natively.
+- `header_size` is a multiple of 512 so that the records start aligned to an SD card sector. If the JSON does not fit
+  in 512 bytes, 1024, 1536, etc. are used.
+- `format_version` is `1` for this spec.
 
-## 3. Header JSON
+## 3. JSON header
 
-Objeto JSON con estas claves de primer nivel:
+A JSON object with these top-level keys:
 
-| Clave | Obligatoria | Contenido |
+| Key | Required | Contents |
 |---|---|---|
-| `fw` | sí | `name`, `ver`, `git` (hash corto), `target` (por ejemplo `"pico2"`) |
-| `session` | sí | `boot`: número de sesión, el mismo del archivo (`CGS00042.BIN` → 42). La placa no tiene un reloj con batería, así que no hay fecha. |
-| `time` | sí | Base de tiempo de los registros: `field` (`"t"`), `unit` (`"us"`), `source` (`"micros"`), `bits` (`32`) |
-| `streams` | sí | Lista de descriptores de stream (sección 4) |
-| `enums` | no | Diccionario `nombre → [etiquetas]`; el índice es el valor numérico |
-| `flight_config` | no | Umbrales y tiempos con los que corrió la máquina de estados ([state-machine.md](../docs/state-machine.md)) |
+| `fw` | yes | `name`, `ver`, `git` (short hash), `target` (for example `"pico2"`) |
+| `session` | yes | `boot`: session number, the same as the file's (`CGS00042.BIN` → 42). The board has no battery-backed clock, so there is no date. |
+| `time` | yes | Time base of the records: `field` (`"t"`), `unit` (`"us"`), `source` (`"micros"`), `bits` (`32`) |
+| `streams` | yes | List of stream descriptors (section 4) |
+| `enums` | no | Dictionary `name → [labels]`; the index is the numeric value |
+| `flight_config` | no | Thresholds and times the state machine ran with ([state-machine.md](../docs/state-machine.md)) |
 
-Los lectores **ignoran las claves desconocidas**. Esto permite agregar información sin romper nada.
+Readers **ignore unknown keys**. This lets information be added without breaking anything.
 
-### Ejemplo completo (etapa 1)
+### Full example (stage 1)
 
 ```json
 {
@@ -103,63 +101,63 @@ Los lectores **ignoran las claves desconocidas**. Esto permite agregar informaci
 }
 ```
 
-## 4. Descriptor de stream
+## 4. Stream descriptor
 
-Un *stream* es una secuencia de registros con la misma forma. Normalmente corresponde a un sensor o a un tipo
-de dato que produce el firmware.
+A *stream* is a sequence of records with the same shape. It usually matches a sensor or a kind of data the firmware
+produces.
 
-| Clave | Obligatoria | Contenido |
+| Key | Required | Contents |
 |---|---|---|
-| `id` | sí | Entero 1–254, único en el archivo. Los valores 0 y 255 están reservados. |
-| `name` | sí | Nombre único y legible: `imu0`, `baro0`, `state`… Si hay dos sensores iguales: `imu0`, `imu1`. |
-| `fields` | sí | Lista de campos `nombre:tipo` separados por coma. Define el payload (sección 5). |
-| `model` | no | Modelo del sensor (`MPU6050`, `BMP280`). Le indica al decoder qué convertidor usar. Si no tiene, es un stream propio del firmware. |
-| `rate_hz` | no | Tasa nominal máxima. Es informativa: la tasa real se deduce de `t` y puede variar según el estado. |
-| `config` | no | Configuración del sensor que hace falta para convertir los datos (rangos, filtros, dirección). Depende del modelo. |
-| `calib` | no | Calibración de fábrica leída del sensor. Depende del modelo. |
-| `mount` | no | Orientación de montaje (sección 4.2). |
-| `enums` | no | Campo → nombre de un enum del primer nivel. |
-| `bits` | no | Campo → lista de nombres de bits (bit 0 primero). |
+| `id` | yes | Integer 1–254, unique in the file. The values 0 and 255 are reserved. |
+| `name` | yes | Unique, readable name: `imu0`, `baro0`, `state`… With two identical sensors: `imu0`, `imu1`. |
+| `fields` | yes | List of `name:type` fields separated by commas. Defines the payload (section 5). |
+| `model` | no | Sensor model (`MPU6050`, `BMP280`). Tells the decoder which converter to use. If it has none, it is a stream of the firmware's own. |
+| `rate_hz` | no | Largest nominal rate. Informative only: the real rate is deduced from `t` and may vary with the state. |
+| `config` | no | The sensor's configuration needed to convert the data (ranges, filters, address). Depends on the model. |
+| `calib` | no | Factory calibration read from the sensor. Depends on the model. |
+| `mount` | no | Mounting orientation (section 4.2). |
+| `enums` | no | Field → name of a top-level enum. |
+| `bits` | no | Field → list of bit names (bit 0 first). |
 
-### 4.1 Campos
+### 4.1 Fields
 
-- Tipos válidos: `u8 i8 u16 i16 u32 i32 f32` (1, 1, 2, 2, 4, 4 y 4 bytes; `f32` es IEEE-754).
-- **El primer campo de todo stream es `t:u32`**: la marca de tiempo en µs desde el arranque.
-- Los nombres de campo usan `[a-z0-9_]`.
-- Los campos derivados llevan la unidad como sufijo (`alt_cm`, `p0_pa`). Los campos crudos de un sensor no
-  llevan sufijo, o llevan `_raw`; su unidad la define el convertidor del modelo.
-- El tamaño del payload es la suma de los tamaños de sus campos. No hay relleno entre campos.
+- Valid types: `u8 i8 u16 i16 u32 i32 f32` (1, 1, 2, 2, 4, 4 and 4 bytes; `f32` is IEEE-754).
+- **The first field of every stream is `t:u32`**: the timestamp in µs since boot.
+- Field names use `[a-z0-9_]`.
+- Derived fields carry their unit as a suffix (`alt_cm`, `p0_pa`). A sensor's raw fields carry no suffix, or `_raw`;
+  their unit is defined by the model's converter.
+- The payload's size is the sum of its fields' sizes. There is no padding between fields.
 
-### 4.2 Orientación de montaje (`mount`)
+### 4.2 Mounting orientation (`mount`)
 
-Son tres ejes con signo que indican, para cada eje del cuerpo (x, y, z), qué eje del sensor le corresponde.
-`"+X+Y+Z"` es la identidad; `"+Z-Y+X"` significa x_cuerpo = +Z_sensor, y_cuerpo = −Y_sensor y
-z_cuerpo = +X_sensor. La combinación tiene que formar una terna derecha.
+Three signed axes that say, for each body axis (x, y, z), which sensor axis matches it. `"+X+Y+Z"` is the identity;
+`"+Z-Y+X"` means x_body = +Z_sensor, y_body = −Y_sensor and z_body = +X_sensor. The combination has to form a
+right-handed triad.
 
-Marco del cuerpo: **z a lo largo del eje longitudinal, hacia la nariz**. x e y completan la terna derecha. Con el cohete en
-la rampa, z coincide con la vertical del mundo y apunta hacia arriba ([ADR 0007](../docs/adr/0007-eje-z-del-cuerpo-hacia-la-nariz.md)).
+Body frame: **z along the longitudinal axis, toward the nose**. x and y complete the right-handed triad. With the rocket
+on the rail, z matches the world's vertical and points up ([ADR 0007](../docs/adr/0007-body-z-axis-toward-the-nose.md)).
 
-Los datos crudos se guardan **en el marco del sensor**. La rotación se aplica al convertir.
+The raw data is stored **in the sensor frame**. The rotation is applied when converting.
 
-## 5. Registros
+## 5. Records
 
 ```
 +------+-----------+---------------------------+-------+
-| 0xA5 | stream_id |  payload (según fields)   | crc8  |
+| 0xA5 | stream_id |  payload (per fields)     | crc8  |
 +------+-----------+---------------------------+-------+
   1 B      1 B            N bytes                 1 B
 ```
 
-- `0xA5` es el byte de sincronismo.
-- `crc8` se calcula sobre `stream_id` + `payload`, sin incluir el `0xA5`.
-- **CRC-8/SMBUS**: polinomio `0x07`, valor inicial `0x00`, sin reflexión y sin XOR final. Valor de control:
+- `0xA5` is the sync byte.
+- `crc8` is computed over `stream_id` + `payload`, without the `0xA5`.
+- **CRC-8/SMBUS**: polynomial `0x07`, initial value `0x00`, no reflection and no final XOR. Check value:
   `crc8("123456789") = 0xF4`.
-- No hay campo de longitud: el tamaño sale del descriptor del stream.
+- There is no length field: the size comes from the stream's descriptor.
 
-### Ejemplo
+### Example
 
-El stream `imu0` con `t = 1 000 000 µs`, `az = 2048` (1 g a ±16 g), `gz = 164` (10 °/s a ±2000 °/s) y el
-resto en 0 se codifica así (19 bytes):
+The `imu0` stream with `t = 1 000 000 µs`, `az = 2048` (1 g at ±16 g), `gz = 164` (10 °/s at ±2000 °/s) and the rest at
+0 is encoded like this (19 bytes):
 
 ```
 a5 01 40 42 0f 00 00 00 00 00 00 08 00 00 00 00 a4 00 4e
@@ -168,73 +166,70 @@ a5 01 40 42 0f 00 00 00 00 00 00 08 00 00 00 00 a4 00 4e
 └ sync
 ```
 
-## 6. Tiempo
+## 6. Time
 
-- `t` es `micros()` del microcontrolador: u32 en µs desde el arranque.
-- Da la vuelta cada 2³² µs (unos 71,6 minutos). Una espera larga en la rampa puede cruzar ese límite. El lector
-  **desenrolla** el tiempo de cada stream: si `t` baja más de 2³¹ respecto al registro anterior, suma 2³².
-- Cada registro lleva su propia `t`. No se asume una tasa fija: los huecos son visibles.
+- `t` is the microcontroller's `micros()`: u32 in µs since boot.
+- It wraps around every 2³² µs (about 71.6 minutes). A long wait on the rail can cross that limit. The reader
+  **unwraps** the time of each stream: if `t` drops by more than 2³¹ from the previous record, it adds 2³².
+- Each record carries its own `t`. No fixed rate is assumed: gaps are visible.
 
-## 7. Reglas del lector
+## 7. Reader rules
 
-1. Verificar el magic y `format_version`. Si la versión es mayor a la conocida, rechazar el archivo con un
-   mensaje claro. Si es menor, intentar leerlo y advertirlo de forma visible (sección 8).
-2. Parsear el JSON hasta el primer `'\0'` e ignorar el relleno.
-3. Para cada registro: leer el byte de sync y el `stream_id`, tomar N bytes según el descriptor y verificar el
-   CRC.
-4. **Resincronización:** si el byte no es `0xA5`, si el `stream_id` es desconocido o si el CRC falla, avanzar
-   1 byte desde el inicio del intento y volver a buscar `0xA5`. Contar los bytes descartados y reportarlos.
-5. Si el último registro está incompleto (corte de energía), descartarlo sin error.
-6. Si el modelo de un stream es desconocido, entregar sus columnas crudas. Lo mismo si no tiene modelo.
+1. Check the magic and `format_version`. If the version is higher than the known one, reject the file with a clear
+   message. If it is lower, try to read it and warn visibly (section 8).
+2. Parse the JSON up to the first `'\0'` and ignore the padding.
+3. For each record: read the sync byte and the `stream_id`, take N bytes per the descriptor and check the CRC.
+4. **Resynchronization:** if the byte is not `0xA5`, if the `stream_id` is unknown or if the CRC fails, move forward
+   1 byte from the start of the attempt and look for `0xA5` again. Count the dropped bytes and report them.
+5. If the last record is incomplete (power cut), drop it without an error.
+6. If a stream's model is unknown, deliver its raw columns. The same if it has no model.
 
-Un `0xA5` puede aparecer dentro de un payload. Al resincronizar, un falso positivo requiere que el byte
-siguiente sea un id válido **y** que el CRC coincida, lo que es poco probable (≈ ids válidos / 256 × 1/256).
+A `0xA5` can show up inside a payload. When resynchronizing, a false positive requires the next byte to be a valid id
+**and** the CRC to match, which is unlikely (≈ valid ids / 256 × 1/256).
 
-## 8. Versionado y compatibilidad
+## 8. Versioning and compatibility
 
-- `format_version` cambia **solo si cambia el contenedor**: preámbulo, framing, CRC o tipos.
-- Agregar streams, campos a un stream o claves al JSON **no** cambia la versión, porque el archivo se describe
-  a sí mismo.
-- Un decoder lee con seguridad solo su versión. Una versión anterior se intenta leer con las reglas actuales, con una advertencia, y el
-  resultado no está garantizado: un cambio de significado puede pasar el CRC y dar valores incorrectos. Si no se puede leer, el error
-  nombra las dos versiones. Para una lectura exacta se usa el decoder del commit de esa versión ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)).
-- Cada cambio de formato actualiza esta spec y los fixtures en el mismo commit.
+- `format_version` changes **only if the container changes**: preamble, framing, CRC or types.
+- Adding streams, fields to a stream or keys to the JSON does **not** change the version, because the file describes
+  itself.
+- A decoder reads only its own version safely. An earlier version is read with the current rules, with a warning, and
+  the result is not guaranteed: a change in meaning can pass the CRC and give wrong values. If it cannot be read, the
+  error names both versions. For an exact reading, use the decoder from that version's commit
+  ([ADR 0009](../docs/adr/0009-older-log-versions-with-a-warning.md)).
+- Each format change updates this spec and the fixtures in the same commit.
 
-## 9. Streams de la etapa 1
+## 9. Stage 1 streams
 
-| id | stream | contenido | payload | registro | tasa nominal |
+| id | stream | contents | payload | record | nominal rate |
 |---|---|---|---|---|---|
-| 1 | `imu0` | MPU6050 ±16 g / ±2000 °/s: t + 6×i16 crudos | 16 B | 19 B | 100 Hz |
+| 1 | `imu0` | MPU6050 ±16 g / ±2000 °/s: t + 6×i16 raw | 16 B | 19 B | 100 Hz |
 | 2 | `baro0` | BMP280: t + `p_raw` u32 + `t_raw` u32 | 12 B | 15 B | 25 Hz |
-| 3 | `state` | t + `from` u8 + `to` u8 + `reason` u8 | 7 B | 10 B | por evento |
+| 3 | `state` | t + `from` u8 + `to` u8 + `reason` u8 | 7 B | 10 B | per event |
 | 4 | `status` | t + `alt_cm` i32 + `flags` u8 | 9 B | 12 B | 10 Hz |
-| 5 | `calib` | t + bias del giróscopo (3×i16 crudos) + `p0_pa` u32 | 14 B | 17 B | una vez por armado |
+| 5 | `calib` | t + gyroscope bias (3×i16 raw) + `p0_pa` u32 | 14 B | 17 B | once per arming |
 
-Tasa de datos a régimen completo: 19×100 + 15×25 + 12×10 ≈ **2,4 KB/s**, unos **8,6 MB por hora**. La
-conversión de cada modelo está en [sensors/mpu6050.md](sensors/mpu6050.md) y
-[sensors/bmp280.md](sensors/bmp280.md).
+Data rate at the full rate: 19×100 + 15×25 + 12×10 ≈ **2.4 KB/s**, about **8.6 MB per hour**. Each model's conversion
+is in [sensors/mpu6050.md](sensors/mpu6050.md) and [sensors/bmp280.md](sensors/bmp280.md).
 
-## 10. Archivos en la SD
+## 10. Files on the SD card
 
-- Nombre en formato 8.3: `CGS00001.BIN`, `CGS00002.BIN`… Al arrancar se usa el primer número libre.
-- El archivo se abre al encender y el header se escribe completo antes del primer registro.
-- `sync()` cada ~1 s y en cada transición de estado. Un corte de energía pierde como máximo el último segundo.
-- Por el puerto serie (`SerialLogSink`, para el banco) los bytes son los mismos, pero no hay archivo y `session.boot`
-  vale 0.
+- 8.3 names: `CGS00001.BIN`, `CGS00002.BIN`… At boot the first free number is used.
+- The file is opened at power-on and the header is written in full before the first record.
+- `sync()` about every 1 s and on each state transition. A power cut loses at most the last second.
+- Over the serial port (`SerialLogSink`, for the bench) the bytes are the same, but there is no file and
+  `session.boot` is 0.
 
-## 11. Notas de implementación en el firmware
+## 11. Implementation notes in the firmware
 
-- El JSON se escribe **minificado** (sin espacios). El ejemplo de la sección 3 ocupa 1597 bytes, así que
-  `header_size = 2048`.
-- El JSON se arma primero en un buffer de tamaño fijo, así `header_size` se conoce antes de escribir y no hace falta
-  volver atrás en el archivo.
-- `LogWriter` escribe el contenedor y no sabe qué sensores hay. `FlightLog` declara los streams de la etapa 1.
-- Cada registro se entrega en una sola escritura a `ILogSink`.
-- Payloads como `struct` empaquetadas, con `static_assert(sizeof(...) == N)` contra el tamaño que declaran sus
-  `fields`.
-- CRC-8 bit a bit, sin tabla: es más simple y el costo es despreciable a estas tasas.
+- The JSON is written **minified** (no spaces). The example in section 3 takes 1597 bytes, so `header_size = 2048`.
+- The JSON is first built in a fixed-size buffer, so `header_size` is known before writing and there is no need to go
+  back in the file.
+- `LogWriter` writes the container and does not know which sensors there are. `FlightLog` declares the stage 1 streams.
+- Each record is handed to `ILogSink` in a single write.
+- Payloads as packed `struct`s, with `static_assert(sizeof(...) == N)` against the size their `fields` declare.
+- Bitwise CRC-8, without a table: it is simpler and the cost is negligible at these rates.
 
-## Referencias
+## References
 
-- ArduPilot DataFlash logs: mensajes `FMT` que describen al resto. Es el mismo concepto de log autodescriptivo.
-- PX4 ULog: sección de definiciones y sección de datos.
+- ArduPilot DataFlash logs: `FMT` messages that describe the rest. The same idea of a self-describing log.
+- PX4 ULog: a definitions section and a data section.

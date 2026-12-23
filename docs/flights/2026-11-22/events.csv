@@ -1,0 +1,11 @@
+n,event,t,x,y,z,vz,ag
+1,Motor ignition,0.00,0.0,0.0,0.0,0.0,1.13
+2,Launch detected,0.46,-0.1,-0.0,0.7,3.8,2.31
+3,Flight confirmed (10 m),1.25,-0.8,1.0,10.2,25.1,6.14
+4,Maximum speed,2.05,-2.1,8.3,42.1,47.3,1.06
+5,Burnout,2.26,-2.4,10.6,52.0,46.4,0.20
+6,Maximum altitude,6.78,-8.5,59.8,154.9,0.0,0.07
+7,Apogee detected: drogue ordered,6.82,-8.6,60.3,154.9,-0.4,0.07
+8,Drogue charge goes off,7.10,-9.1,63.2,154.4,-2.9,9.25
+9,Main ordered (no blast),8.82,-14.3,76.7,138.4,-15.7,0.17
+10,Last data (impact),14.81,-26.1,114.5,-3.1,-25.2,1.21

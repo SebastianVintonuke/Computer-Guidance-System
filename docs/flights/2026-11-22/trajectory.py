@@ -1,11 +1,11 @@
-"""Reconstruye la trayectoria 3D del vuelo del 2026-11-22 a partir del log de la SD.
+"""Rebuilds the 3D trajectory of the 2026-11-22 flight from the SD card's log.
 
-Integra la IMU con el mismo método que el firmware (flight/inertial.cpp): nivela con la gravedad medida en la rampa,
-sigue la orientación con el giróscopo y integra la aceleración en el marco del suelo. A diferencia del firmware, no
-se detiene en el apogeo y también integra las dos componentes horizontales.
+Integrates the IMU with the same method as the firmware (flight/inertial.cpp): levels with the gravity measured on the
+rail, follows the attitude with the gyroscope and integrates the acceleration in the ground frame. Unlike the firmware,
+it does not stop at apogee and also integrates both horizontal components.
 
-Uso: python3 trayectoria.py CGS00006.BIN
-Escribe trayectoria.csv y datos.tex en la carpeta de este script.
+Usage: python3 trajectory.py CGS00006.BIN
+Writes trajectory.csv, events.csv and data.tex in this script's folder.
 """
 
 import csv
@@ -19,17 +19,17 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 G = 9.80665
 WRAP_US = 2**32
-# Del flight_config del log.
+# From the log's flight_config.
 REST_TOLERANCE_G = 0.1
 REST_MS = 200
 PAD_LEVEL_MS = 500
 CONFIRM_ALT_M = 10
-# Todas las muestras: a 50 Hz se pierde el pico de la explosión.
+# Every sample: at 50 Hz the peak of the blast is lost.
 PLOT_EVERY = 1
 
 
 def decode(path):
-	"""Devuelve los registros del log en orden de archivo, con el reloj desenrollado una sola vez para todos."""
+	"""Returns the log's records in file order, with the clock unwrapped once for all of them."""
 	out = subprocess.run(
 		["node", "--disable-warning=ExperimentalWarning", str(REPO / "tools/src/cli.ts"), "decode", str(path)],
 		check=True, capture_output=True, text=True).stdout
@@ -59,7 +59,7 @@ def rotate(q, v):
 
 
 def level(pad):
-	"""Como VerticalInertial::level: la rotación más corta que lleva la gravedad medida a +z."""
+	"""Like VerticalInertial::level: the shortest rotation that takes the measured gravity to +z."""
 	g = math.sqrt(sum(c * c for c in pad))
 	ux, uy, uz = (c / g for c in pad)
 	q = [1.0 + uz, uy, -ux, 0.0]
@@ -84,8 +84,8 @@ def main():
 		            [int(f[k]) for k in ("gx", "gy", "gz")], float(f["a_g"])))
 	gyro_scale = math.radians(1 / 16.4)
 
-	# En la rampa, como el firmware: gravedad filtrada con las muestras en reposo, e integración desde la primera
-	# muestra fuera del reposo. Solo REST_MS seguidos en reposo la vuelven a empezar.
+	# On the rail, like the firmware: gravity filtered with the samples at rest, and integration from the first sample
+	# out of rest. Only REST_MS in a row at rest start it over.
 	pad, q, g = None, None, None
 	integrating, rest_since, start = False, None, None
 	launch_t = event_t["IN_FLIGHT"]
@@ -138,19 +138,19 @@ def main():
 	burnout = next(p for p in path if p[0] > thrust_peak[0] and p[3] < 0.2)
 	blast = max((p for p in path if p[0] > event_t["APOGEE"]), key=lambda p: p[3])
 	events = [
-		("Encendido del motor", path[0]),
-		("Despegue detectado", at(launch_t)),
-		("Vuelo confirmado (10 m)", confirm),
-		("Velocidad máxima", fastest),
-		("Fin de la propulsión", burnout),
-		("Altura máxima", peak),
-		("Apogeo detectado: orden al drogue", at(event_t["APOGEE"])),
-		("Explosión de la carga del drogue", blast),
-		("Orden al main (sin explosión)", at(event_t["DESCENT"])),
-		("Último dato (impacto)", path[-1]),
+		("Motor ignition", path[0]),
+		("Launch detected", at(launch_t)),
+		("Flight confirmed (10 m)", confirm),
+		("Maximum speed", fastest),
+		("Burnout", burnout),
+		("Maximum altitude", peak),
+		("Apogee detected: drogue ordered", at(event_t["APOGEE"])),
+		("Drogue charge goes off", blast),
+		("Main ordered (no blast)", at(event_t["DESCENT"])),
+		("Last data (impact)", path[-1]),
 	]
 
-	with open(HERE / "trayectoria.csv", "w", newline="") as f:
+	with open(HERE / "trajectory.csv", "w", newline="") as f:
 		out = csv.writer(f)
 		out.writerow(["t", "x", "y", "z", "vz", "ag"])
 		for j, (t, p, v, a_g) in enumerate(path):
@@ -158,24 +158,24 @@ def main():
 				out.writerow([f"{t - ignition_t:.3f}", f"{p[0]:.2f}", f"{p[1]:.2f}", f"{p[2]:.2f}", f"{v[2]:.2f}",
 				              f"{a_g:.3f}"])
 
-	with open(HERE / "eventos.csv", "w", newline="") as f:
+	with open(HERE / "events.csv", "w", newline="") as f:
 		out = csv.writer(f)
-		out.writerow(["n", "evento", "t", "x", "y", "z", "vz", "ag"])
+		out.writerow(["n", "event", "t", "x", "y", "z", "vz", "ag"])
 		for n, (name, (t, p, v, a_g)) in enumerate(events, 1):
 			out.writerow([n, name, f"{t - ignition_t:.2f}", f"{p[0]:.1f}", f"{p[1]:.1f}", f"{p[2]:.1f}",
 			              f"{v[2] + 0.0:.1f}".replace("-0.0", "0.0"), f"{a_g:.2f}"])
 
 	horizontal = math.hypot(path[-1][1][0], path[-1][1][1])
 	peak_horizontal = math.hypot(peak[1][0], peak[1][1])
-	with open(HERE / "datos.tex", "w") as f:
-		f.write("% Generado por trayectoria.py: no editar a mano.\n")
-		f.write(f"\\newcommand{{\\alturaMax}}{{{peak[1][2]:.0f}}}\n")
-		f.write(f"\\newcommand{{\\tAlturaMax}}{{{peak[0] - ignition_t:.2f}}}\n")
-		f.write(f"\\newcommand{{\\velMax}}{{{fastest[2][2]:.1f}}}\n")
-		f.write(f"\\newcommand{{\\aMax}}{{{thrust_peak[3]:.1f}}}\n")
-		f.write(f"\\newcommand{{\\tPropulsion}}{{{burnout[0] - ignition_t:.1f}}}\n")
-		f.write(f"\\newcommand{{\\aExplosion}}{{{blast[3]:.2f}}}\n")
-		f.write(f"\\newcommand{{\\dHorizApogeo}}{{{peak_horizontal:.0f}}}\n")
+	with open(HERE / "data.tex", "w") as f:
+		f.write("% Generated by trajectory.py: do not edit by hand.\n")
+		f.write(f"\\newcommand{{\\maxAltitude}}{{{peak[1][2]:.0f}}}\n")
+		f.write(f"\\newcommand{{\\tMaxAltitude}}{{{peak[0] - ignition_t:.2f}}}\n")
+		f.write(f"\\newcommand{{\\maxSpeed}}{{{fastest[2][2]:.1f}}}\n")
+		f.write(f"\\newcommand{{\\maxAccel}}{{{thrust_peak[3]:.1f}}}\n")
+		f.write(f"\\newcommand{{\\tBurn}}{{{burnout[0] - ignition_t:.1f}}}\n")
+		f.write(f"\\newcommand{{\\aBlast}}{{{blast[3]:.2f}}}\n")
+		f.write(f"\\newcommand{{\\dHorizApogee}}{{{peak_horizontal:.0f}}}\n")
 		f.write(f"\\newcommand{{\\dHorizFinal}}{{{horizontal:.0f}}}\n")
 		f.write(f"\\newcommand{{\\zFinal}}{{{path[-1][1][2]:.0f}}}\n")
 		f.write(f"\\newcommand{{\\tFinal}}{{{path[-1][0] - ignition_t:.2f}}}\n")

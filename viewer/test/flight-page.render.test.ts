@@ -43,15 +43,15 @@ describe('viewStageSteps', () => {
 	test('names each stage and says how it was entered', () => {
 		const steps = viewStageSteps(fixtureFlight('minimal'), 1_020_000);
 
-		assert.equal(steps[1]?.title, 'Armada');
-		assert.equal(steps[1]?.detail, '1,02 s · ARM_SWITCH_ON');
+		assert.equal(steps[1]?.title, 'Armed');
+		assert.equal(steps[1]?.detail, '1.02 s · ARM_SWITCH_ON');
 		assert.equal(steps[1]?.disabled, false);
 	});
 
 	test('a stage the log never reached cannot be selected', () => {
 		const steps = viewStageSteps(fixtureFlight('minimal'), 1_020_000);
 
-		assert.equal(steps[2]?.detail, 'No se alcanzó en este log');
+		assert.equal(steps[2]?.detail, 'Not reached in this log');
 		assert.equal(steps[2]?.disabled, true);
 	});
 });
@@ -115,9 +115,9 @@ describe('viewActiveParachute', () => {
 describe('viewAxesToggle', () => {
 	test('says what pressing it would do, and whether it is on', () => {
 		assert.equal(viewAxesToggle(false).pressed, false);
-		assert.match(viewAxesToggle(false).title, /^Mostrar/);
+		assert.match(viewAxesToggle(false).title, /^Show/);
 		assert.equal(viewAxesToggle(true).pressed, true);
-		assert.match(viewAxesToggle(true).title, /^Ocultar/);
+		assert.match(viewAxesToggle(true).title, /^Hide/);
 	});
 });
 
@@ -135,7 +135,7 @@ describe('viewSensorCards', () => {
 
 		assert.equal(card?.title, 'IMU');
 		assert.deepEqual(card?.readings, []);
-		assert.equal(card?.note, 'Todavía sin datos');
+		assert.equal(card?.note, 'No data yet');
 	});
 
 	test('writes the SI values with their units, and a missing one as a dash', () => {
@@ -143,9 +143,9 @@ describe('viewSensorCards', () => {
 		const readings = viewSensorCards(flight, 1_000_000)[0]?.readings ?? [];
 		const valueOf = (label: string) => readings.find((row) => row.label === label)?.value;
 
-		assert.equal(valueOf('Acel. total'), '1,50 g');
-		assert.equal(valueOf('Saturado'), 'sí');
-		assert.equal(valueOf('Giro x'), '—');
+		assert.equal(valueOf('Total accel.'), '1.50 g');
+		assert.equal(valueOf('Saturated'), 'yes');
+		assert.equal(valueOf('Gyro x'), '—');
 	});
 
 	test('warns only once the sample is more than 2 s old', () => {
@@ -153,11 +153,11 @@ describe('viewSensorCards', () => {
 
 		const fresh = viewSensorCards(flight, 3_000_000)[0];
 		assert.equal(fresh?.noteWarning, false);
-		assert.equal(fresh?.note, 'Muestra de 1,000 s');
+		assert.equal(fresh?.note, 'Sample from 1.000 s');
 
 		const stale = viewSensorCards(flight, 3_000_001)[0];
 		assert.equal(stale?.noteWarning, true);
-		assert.equal(stale?.note, 'Sin datos nuevos desde hace 2,0 s');
+		assert.equal(stale?.note, 'No new data for 2.0 s');
 	});
 
 	test('a model without a conversion shows its raw values, without the time', () => {
@@ -202,7 +202,7 @@ describe('viewTimeline', () => {
 		} as unknown as Flight;
 
 		assert.deepEqual(viewTimeline(flight, 1_000_000).marks, [
-			{ position: 0.25, title: 'ARMED · 1,25 s' }
+			{ position: 0.25, title: 'ARMED · 1.25 s' }
 		]);
 	});
 
@@ -219,18 +219,18 @@ describe('viewTimeline', () => {
 
 describe('the rest of the page', () => {
 	test('the toggle offers the opposite of what is happening', () => {
-		assert.equal(viewPlaybackToggle(true).title, 'Pausar');
-		assert.equal(viewPlaybackToggle(false).title, 'Reproducir');
+		assert.equal(viewPlaybackToggle(true).title, 'Pause');
+		assert.equal(viewPlaybackToggle(false).title, 'Play');
 	});
 
 	test('the clock shows the moment and the end of the flight', () => {
-		assert.equal(viewClock(fixtureFlight('minimal'), 1_020_000), '1,02 s / 1,04 s');
+		assert.equal(viewClock(fixtureFlight('minimal'), 1_020_000), '1.02 s / 1.04 s');
 	});
 
 	test('reports the damage of a log, and only of a damaged one', () => {
 		assert.equal(viewLogDamage(fixtureFlight('minimal')), undefined);
-		assert.match(viewLogDamage(fixtureFlight('corrupt')) ?? '', /18 bytes descartados/);
-		assert.match(viewLogDamage(fixtureFlight('truncated')) ?? '', /9 bytes incompletos/);
+		assert.match(viewLogDamage(fixtureFlight('corrupt')) ?? '', /18 bytes dropped/);
+		assert.match(viewLogDamage(fixtureFlight('truncated')) ?? '', /9 incomplete bytes/);
 	});
 
 	test('warns about a log in an older format version, and only about that', () => {
@@ -240,7 +240,7 @@ describe('the rest of the page', () => {
 		assert.equal(viewLogVersion(fixtureFlight('minimal')), undefined);
 		assert.match(
 			viewLogVersion(reconstructFlight(olderBytes)) ?? '',
-			/versión anterior.*\(0; este visor lee la 1\)/
+			/earlier version.*\(0; this viewer reads 1\)/
 		);
 	});
 
@@ -248,7 +248,7 @@ describe('the rest of the page', () => {
 		const withFirmware = (fw: unknown) => ({ header: { json: { fw } } }) as unknown as Flight;
 
 		assert.deepEqual(viewFlightOrigin(withFirmware({ target: 'sim', git: 'abc' })), {
-			badge: 'Vuelo Simulado',
+			badge: 'Simulated Flight',
 			details: 'abc'
 		});
 		assert.deepEqual(viewFlightOrigin(withFirmware({ target: 'pico2', git: 'abc' })), {

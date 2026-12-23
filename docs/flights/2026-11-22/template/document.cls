@@ -187,12 +187,12 @@
     \fancyhead[R]{}
     \fancyfoot[C]{}
     \fancyfoot[L]{
-        % Insertar el logo centrado verticalmente respecto al texto
+        % Insert the logo vertically centered on the text
         {\ifx\@footerlogo\undefined\else
             \adjustbox{valign=c}{\includegraphics[height=18pt]{\@footerlogo}}%
-            \hspace{3pt}% Espacio entre logo y texto
+            \hspace{3pt}% Space between the logo and the text
         \fi}
-        % Nombre de la organización y otros datos
+        % Organization name and other data
         \begin{tabular}{@{}l@{}}
             {\ifx\@journalname\undefined\else\footerfont\bfseries\@journalname\hspace{8pt}\fi}
             {\ifx\@theday\undefined\else\footerfont\@theday\hspace{8pt}\fi}
@@ -291,8 +291,8 @@
             \hfill
             \begin{minipage}[c]{0.25\textwidth}
                 \raggedleft
-                % El logo no ocupa lugar (smash): el bloque conserva el alto de un logo de 2.2 cm (rule), así el logo puede
-                % crecer sin mover el título ni el resumen.
+                % The logo takes no room (smash): the block keeps the height of a 2.2 cm logo (rule), so the logo can
+                % grow without moving the title or the abstract.
                 \raisebox{-0.5\height}{\rule{0pt}{2.2cm}}%
                 \smash{\raisebox{-0.5\height}{\includegraphics[width=\linewidth, height=3.6cm, keepaspectratio]{\@logo}}}
             \end{minipage}

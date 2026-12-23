@@ -1,63 +1,65 @@
 # Roadmap
 
-## Etapa 1 — Formato de log y sistema inicial en el Pico 2
+## Stage 1 — Log format and initial system on the Pico 2
 
-Hardware: la placa Argentum del equipo, con una Raspberry Pi Pico 2 (RP2350), una IMU MPU6500, un BMP280, una microSD y el
-banco de capacitores que enciende los nicrom. Ver [hardware/](../hardware/README.md).
+Hardware: the team's Argentum board, with a Raspberry Pi Pico 2 (RP2350), an MPU6500 IMU, a BMP280, a microSD card and the
+capacitor bank that lights the nichromes. See [hardware/](../hardware/README.md).
 
-| Paso | Qué | Terminado cuando | Estado |
+| Step | What | Done when | Status |
 |---|---|---|---|
-| 1.1 | Estructura del repo, documentación e infraestructura de build | `make dev` carga un hola mundo en el Pico 2 y se ve por la consola serie | Hecho |
-| 1.2 | Env `native` en `platformio.ini`, modelos de sensor y máquina de estados en `core` | `pio test -e native` pasa con los vectores de [sensors/](../log-format/sensors/) y las secuencias de cada transición; `make build` compila | Hecho |
-| 1.3 | `cgslog`: writer del header y los registros, más CRC | Un test nativo genera los fixtures de [log-format/fixtures/](../log-format/fixtures/) (`minimal`, `truncated`, `corrupt`) con su `.expected.json` | Hecho |
-| 1.4 | Decoder TypeScript mínimo en `tools/`: `.BIN` → CSV por stream (crudo + SI) | Decodifica los tres fixtures igual que su `.expected.json` | Hecho |
-| 1.5 | Drivers (MPU6050, BMP280, SD) y loop en `targets/pico2` | Escribe en la SD; duración del loop y uso de memoria medidos y anotados | Hecho |
-| 1.6 | Pruebas de banco (ver abajo) | Logs de banco decodificados y revisados; umbrales de `flight_config` ajustados | Hecho en parte |
-| 1.7 | Primer vuelo | El log del vuelo se decodifica completo y las transiciones tienen sentido | Hecho el 2026-11-22 |
+| 1.1 | Repo structure, documentation and build infrastructure | `make dev` flashes a hello world on the Pico 2 and it shows on the serial console | Done |
+| 1.2 | `native` env in `platformio.ini`, sensor models and state machine in `core` | `pio test -e native` passes with the vectors in [sensors/](../log-format/sensors/) and the sequences of each transition; `make build` builds | Done |
+| 1.3 | `cgslog`: writer of the header and the records, plus CRC | A native test generates the fixtures in [log-format/fixtures/](../log-format/fixtures/) (`minimal`, `truncated`, `corrupt`) with their `.expected.json` | Done |
+| 1.4 | Minimal TypeScript decoder in `tools/`: `.BIN` → CSV per stream (raw + SI) | Decodes the three fixtures exactly as their `.expected.json` | Done |
+| 1.5 | Drivers (MPU6050, BMP280, SD) and loop in `targets/pico2` | Writes to the SD card; loop duration and memory use measured and noted | Done |
+| 1.6 | Bench tests (see below) | Bench logs decoded and reviewed; `flight_config` thresholds tuned | Partly done |
+| 1.7 | First flight | The flight log decodes completely and the transitions make sense | Done on 2026-11-22 |
 
-**Avance:**
+**Progress:**
 
-- **Firmware y log:** están todos los drivers, con el log en la microSD escrito desde el segundo núcleo
-  ([ADR 0010](adr/0010-la-sd-se-escribe-desde-el-segundo-nucleo.md)). En una prueba de 30 minutos, el loop tardó como máximo
-  0,54 ms.
-- **Armado y disparo:** se arma con un plug "remove before flight", y los paracaídas se abren con nicrom encendidos desde el
-  banco de capacitores.
-- **Vuelo solo con la IMU:** el firmware puede volar sin el barómetro, con el apogeo por velocidad inercial
-  ([sin barómetro](state-machine.md#sin-barómetro)). Así voló, porque el módulo del BMP280 dejaba el bus I2C en 0.
-- **Fuera de lo previsto:** también están la [simulación de un vuelo](../firmware/README.md#simular-un-vuelo) y un primer
-  [visor](../viewer/README.md), que es de la etapa 3.
+- **Firmware and log:** all the drivers are there, with the log on the microSD card written from the second core
+  ([ADR 0010](adr/0010-the-sd-card-is-written-from-the-second-core.md)). In a 30-minute test, the loop took at most
+  0.54 ms.
+- **Arming and firing:** it arms with a "remove before flight" plug, and the parachutes open with nichromes lit from the
+  capacitor bank.
+- **Flight with the IMU alone:** the firmware can fly without the barometer, with the apogee from the inertial velocity
+  ([without a barometer](state-machine.md#without-a-barometer)). That is how it flew, because the BMP280 module held the
+  I2C bus at 0.
+- **Beyond the plan:** there are also the [flight simulation](../firmware/README.md#simulating-a-flight) and a first
+  [viewer](../viewer/README.md), which belongs to stage 3.
 
-**Primer vuelo (1.7):** el log se decodificó completo y las transiciones tienen sentido. El firmware detectó el despegue y el
-apogeo, y dio las dos órdenes de disparo. Pero ningún paracaídas abrió, y el log mostró problemas del firmware y del cableado.
-Ver el [informe y la lista de pendientes](vuelos/README.md#2026-11-22-primer-vuelo).
+**First flight (1.7):** the log decoded completely and the transitions make sense. The firmware detected the launch and
+the apogee, and gave both firing orders. But no parachute opened, and the log showed problems in the firmware and the
+wiring. See the [report and the pending list](flights/README.md#2026-11-22-first-flight).
 
-### Antes del próximo vuelo
+### Before the next flight
 
-1. **No armar con la IMU fallando:** la calibración tiene que pedir muestras durante todo `calib_ms`, y el autodiagnóstico
-   tiene que fallar si la IMU deja de responder.
-2. **Asegurar el cableado de la IMU,** que se cortó cuatro veces en la rampa.
-3. **Guardar en el log la tensión del banco, la de VSYS y los pulsos de disparo,** para saber si cada nicrom recibió corriente.
-4. **Revisar el canal 2** (GP21, el del main).
-5. **Corregir el desborde de `micros()` en `cgs decode`,** para logs de más de 71 min.
+1. **Do not arm with a failing IMU:** the calibration has to require samples during the whole `calib_ms`, and the
+   self-test has to fail if the IMU stops answering.
+2. **Secure the IMU wiring,** which dropped out four times on the rail.
+3. **Record the bank voltage, the VSYS voltage and the firing pulses in the log,** to know whether each nichrome got
+   current.
+4. **Check channel 2** (GP21, the main's).
+5. **Fix the `micros()` wraparound in `cgs decode`,** for logs longer than 71 min.
 
-### Pruebas de banco (1.6)
+### Bench tests (1.6)
 
-| Prueba | Para qué | Estado |
+| Test | What for | Status |
 |---|---|---|
-| Quieto 10 minutos | Ruido y deriva del bias del IMU, ruido de la altura barométrica | Hecho en parte: el ruido del giróscopo en reposo llegó a 0,73 °/s |
-| Sacudidas y golpes | Que no haya despegues falsos y que un tirón fuerte y sostenido sí dispare | Hecho: un tirón de 7 g con la mano subió unos 2 m, lejos de [confirmar un vuelo](state-machine.md#confirmación-del-vuelo) |
-| Escaleras o ascensor | Altura barométrica real contra medida; "apogeo" al empezar a bajar | Sin registro |
-| Corte de energía a mitad de un log | El archivo sigue siendo legible hasta el último `sync()` | Sin registro |
-| Latencia de la SD | Buscar huecos en `t` con distintas tarjetas | Hecho con una tarjeta: se trabó hasta 128 ms, sin huecos en la IMU |
-| Disparo de los nicrom | Que el banco cargue y encienda cada nicrom | Hecho, con el [ensayo en el banco](state-machine.md#ensayo-en-el-banco) |
+| Still for 10 minutes | IMU noise and bias drift, noise of the barometric altitude | Partly done: the gyroscope's noise at rest reached 0.73 °/s |
+| Shakes and knocks | No false launches, and a strong, sustained pull does trigger | Done: a 7 g pull by hand climbed about 2 m, far from [confirming a flight](state-machine.md#flight-confirmation) |
+| Stairs or elevator | Real barometric altitude against measured; "apogee" when starting to go down | No record |
+| Power cut in the middle of a log | The file stays readable up to the last `sync()` | No record |
+| SD card latency | Look for gaps in `t` with different cards | Done with one card: it stalled for up to 128 ms, with no gaps in the IMU |
+| Nichrome firing | The bank charges and lights each nichrome | Done, with the [bench rehearsal](state-machine.md#bench-rehearsal) |
 
-## Etapas futuras
+## Future stages
 
-- **2 — Simulador de replay:** target `replay` (env `native`) que lee un `.BIN` y lo pasa por el core actual. Sirve
-  para comparar decisiones a bordo con las recalculadas y para probar parámetros y algoritmos.
-- **3 — Visor web 2D/3D:** TypeScript, Svelte y Three.js, sobre el decoder de `tools/`. Iniciado en [viewer/](../viewer/):
-  abre un log, lo reconstruye en 3D y lo reproduce. Faltan los gráficos 2D.
-- **4 — Mejor estimación y más hardware:** tasas más altas y estimadores (Kalman para altura y velocidad, filtro
-  de actitud), ya viables en el Pico 2. ESP32 como nuevo target si hace falta WiFi o Bluetooth.
-- **5 — Telemetría, GPS, cámaras y control en vuelo.** El control en vuelo requiere simular a lazo cerrado
-  (física + core).
+- **2 — Replay simulator:** a `replay` target (`native` env) that reads a `.BIN` and runs it through the current core. It
+  is useful to compare the on-board decisions with recomputed ones and to try out parameters and algorithms.
+- **3 — 2D/3D web viewer:** TypeScript, Svelte and Three.js, on top of the decoder in `tools/`. Started in
+  [viewer/](../viewer/): it opens a log, rebuilds it in 3D and plays it back. The 2D charts are missing.
+- **4 — Better estimation and more hardware:** higher rates and estimators (Kalman for altitude and velocity, attitude
+  filter), already feasible on the Pico 2. ESP32 as a new target if WiFi or Bluetooth is needed.
+- **5 — Telemetry, GPS, cameras and in-flight control.** In-flight control requires closed-loop simulation (physics +
+  core).

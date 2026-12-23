@@ -11,7 +11,7 @@ void tearDown() {}
 static constexpr float kEmptyV = 0.1f;
 static constexpr float kFullV = 9.0f;
 
-/// Tests for bank_sequencer. Sequences from "Disparo con el banco" in docs/state-machine.md, with its default
+/// Tests for bank_sequencer. Sequences from "Firing from the bank" in docs/state-machine.md, with its default
 /// parameters: 6 V to fire, 2 s of charge at most, 50 ms between the charge and the pulse, 1 s of pulse.
 class TestBankSequencer {
 	public:
