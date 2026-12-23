@@ -94,13 +94,13 @@
 
 	// Firing the charges from the capacitor bank, explained in docs/state-machine.md. Firmware-only, like "flight".
 	"firing": {
-		// Below this the bank is still charging. test-disparo saw 8.8 V a quarter of a second after switching on.
+		// Below this the bank is still charging. The bench firing tests saw 8.8 V a quarter of a second after switching on.
 		"min_fire_v": { "type": "float", "value": 6.0 },
 		// If the bank does not reach min_fire_v by then, it fires anyway: trying is better than not opening.
 		"max_charge_wait_ms": { "type": "uint32_t", "value": 2000 },
 		// Between cutting the charge and the pulse, so that the 9 V battery does not feed the igniter.
 		"charge_off_settle_ms": { "type": "uint32_t", "value": 50 },
-		// The bank empties in about 100 ms through the nichrome. As in test-disparo.
+		// The bank empties in about 100 ms through the nichrome. As in the bench firing tests.
 		"pulse_ms": { "type": "uint32_t", "value": 1000 },
 	},
 }

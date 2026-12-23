@@ -94,8 +94,8 @@ no confundirlo con un vuelo real.
 
 | Momento | Qué pasa |
 |---|---|
-| 0 s | Encendido, con el interruptor abierto |
-| 5 s | Se cierra el interruptor de armado |
+| 0 s | Encendido, con el plug de armado puesto |
+| 5 s | Se saca el plug: arma |
 | 15 s | Se enciende el motor: el H68, con su curva de empuje, durante 2,6 s |
 | unos 22,8 s | Apogeo, a unos 210 m |
 | unos 23,5 s | El firmware detecta el apogeo y ordena abrir el paracaídas de estabilización. Baja a unos 13 m/s |

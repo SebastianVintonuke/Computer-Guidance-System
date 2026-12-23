@@ -9,18 +9,21 @@ desde un log.
 ```mermaid
 flowchart LR
     subgraph HW["Hardware (solo en targets reales)"]
-        MPU[MPU6050]
+        MPU[MPU6500 / MPU6050]
         BMP[BMP280]
         SD[microSD]
         CON[Consola USB]
-        SW[Interruptor / buzzer / LED]
+        SW[Plug de armado / zumbador / LED]
+        BANK[Banco de capacitores / nicrom]
     end
 
     subgraph DRV["drivers/ — I/O, depende de Arduino"]
         DMPU[mpu6050]
         DBMP[bmp280]
-        DSD["sd (a futuro)"]
+        DSD["sd_log_sink (en targets/pico2)"]
         DCON[serial_log_sink]
+        DARM[gpio_plug_arm_input]
+        DBANK["capacitor_bank + bank_parachute_output"]
     end
 
     subgraph PORTS["ports/ — interfaces"]
@@ -35,7 +38,8 @@ flowchart LR
 
     subgraph CORE["core/ — puro, sin Arduino"]
         MODEL["sensors/: modelos crudo → SI"]
-        FSM["flight/: máquina de estados, altura"]
+        FSM["flight/: máquina de estados, altura barométrica e inercial"]
+        FIRE["firing/: secuencia de disparo del banco"]
     end
 
     LOG["cgslog/ — writer del formato"]
@@ -45,10 +49,15 @@ flowchart LR
     BMP --- DBMP
     SD --- DSD
     CON --- DCON
+    SW --- DARM
+    BANK --- DBANK
     DMPU -. implementa .-> IImu
     DBMP -. implementa .-> IBarometer
     DSD -. implementa .-> ILogSink
     DCON -. implementa .-> ILogSink
+    DARM -. implementa .-> IArmInput
+    DBANK -. implementa .-> IParachuteOutput
+    DBANK --> FIRE
     TGT -. implementa .-> IMainController
     TGT --> PORTS
     TGT --> CORE
@@ -59,10 +68,10 @@ flowchart LR
 
 | Carpeta | Qué contiene | Puede depender de |
 |---|---|---|
-| `firmware/lib/core/` | **Modelos de sensor** (crudo → SI, puros) y **lógica de vuelo** (máquina de estados, altura, detectores) | nada: solo `<stdint.h>` y `<math.h>` |
+| `firmware/lib/core/` | **Modelos de sensor** (crudo → SI, puros), **lógica de vuelo** (máquina de estados, altura barométrica e inercial, detectores) y **secuencia de disparo** del banco | nada: solo `<stdint.h>` y `<math.h>` |
 | `firmware/lib/ports/` | Interfaces: `IMainController`, `IImu`, `IBarometer`, `ILogSink`, `IArmInput`, `IParachuteOutput`, `IIndicator` | `core` (tipos de muestra) |
 | `firmware/lib/cgslog/` | Writer del [formato de log](../log-format/SPEC.md): header, registros, CRC. `FlightLog` declara los streams de la etapa 1 | `ports` (`ILogSink`), `core` (tipos y configuración) |
-| `firmware/lib/drivers/` | Adaptadores reales: hablan I2C/SPI y entregan datos crudos | `ports`, `core`, Arduino, Wire, SdFat |
+| `firmware/lib/drivers/` | Adaptadores reales: hablan I2C/SPI y entregan datos crudos, leen el plug de armado, cargan el banco y encienden los nicrom | `ports`, `core`, Arduino, Wire, SdFat |
 | `firmware/targets/<placa>/` | Composition root: su implementación de `IMainController` crea los drivers, los conecta y corre el loop | todo |
 | `shared/` | [Constantes](../shared/constants.jsonc) compartidas, de donde se generan las copias para C++ y TypeScript | nada |
 | `firmware/test/` | Tests nativos de `core` y `cgslog`, con fakes de los puertos | `core`, `cgslog`, `ports` |
@@ -98,6 +107,11 @@ loop (agenda por micros()):
   out = fsm.update(t, armInput.closed(), autodiagnosticoOk)
   si out.calibrated: bias = mpu6050::gyroBiasFromSi(...); log(calib, ...)
   si out.transition: log(state, ...); sync(); si vuelve a POWERED_ON: bias = 0
+  si out.prepare_outputs: drogue.prepare(); main.prepare()   // carga el banco
+  si out.deploy_drogue: drogue.deploy()
+  si out.deploy_main:   main.deploy()
+  si llega a WAITING:   drogue.finish(); main.finish()      // deja de cargar
+  drogue.update(); main.update()                              // avanza la secuencia de disparo
   si toca status:    log(status, t, out.alt_cm, flags)
   indicator.show(out.state)
 ```

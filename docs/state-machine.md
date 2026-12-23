@@ -270,16 +270,28 @@ derive más con el viento.
 
 ## Antes de conectar un paracaídas
 
-`main.cpp` usa `BankParachuteOutput`: con la batería de 9 V conectada, la placa enciende los nicrom. Antes de conectar una carga de pólvora, falta:
+`main.cpp` usa `BankParachuteOutput`: con la batería de 9 V conectada, la placa enciende los nicrom. Con cargas de pólvora ya voló
+una vez, el 2026-11-22 ([informe](vuelos/README.md)).
 
-- ~~**Exigir evidencia de vuelo.**~~ Hecho: ver [Confirmación del vuelo](#confirmación-del-vuelo).
-- ~~**Disparar con el banco.**~~ Hecho: ver [Disparo con el banco](#disparo-con-el-banco). Falta guardar en el log la tensión del banco
-  y de VSYS, y probar la secuencia completa en la placa con nicrom y sin pólvora.
-- **Reforzar la detección del apogeo.** Un pico de presión breve después de `apogee_lockout_ms` puede disparar un apogeo falso con
-  el cohete todavía subiendo. En simulación ayudaron un veto con la velocidad integrada de la IMU y más muestras de confirmación.
-- **Ajustar los tiempos y las alturas** con el vuelo esperado del cohete real. Los valores de arriba son provisorios.
+Hecho:
+
+- **Exigir evidencia de vuelo:** ver [Confirmación del vuelo](#confirmación-del-vuelo).
+- **Disparar con el banco:** ver [Disparo con el banco](#disparo-con-el-banco). La secuencia completa se probó en la placa con
+  nicrom y sin pólvora, con el [ensayo en el banco](#ensayo-en-el-banco).
+- **Ajustar los tiempos y las alturas** al vuelo esperado del cohete final (H68), del modelo de OpenRocket del equipo.
+
+Falta, antes del próximo vuelo:
+
+- **No armar con la IMU fallando.** En el primer vuelo la placa armó con la IMU sin responder. La calibración termina cuando pasó
+  `calib_ms` y llegó al menos una muestra de la IMU, aunque sea la única. El autodiagnóstico solo mira si la IMU arrancó, no si
+  sigue respondiendo, así que la placa siguió armada 30 s sin IMU.
+- **Guardar en el log la tensión del banco, la de VSYS y los pulsos de disparo.** En el primer vuelo el main no explotó, y sin esos
+  datos no se puede saber si su nicrom recibió corriente.
+- **Reforzar la detección del apogeo con barómetro.** Un pico de presión breve después de `apogee_lockout_ms` puede disparar un
+  apogeo falso con el cohete todavía subiendo. En simulación ayudaron un veto con la velocidad integrada de la IMU y más muestras de
+  confirmación. La versión sin barómetro no tiene este problema.
 - **Seguridad física:** un corte físico de la energía de disparo, independiente del software y de la electrónica, y prueba de
-  continuidad si hay pirotecnia. Nunca armar pirotecnia solo por software.
+  continuidad de los nicrom. Nunca armar pirotecnia solo por software.
 
 ## A futuro
 

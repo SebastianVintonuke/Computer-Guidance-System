@@ -28,6 +28,11 @@ de registros por stream, el hueco de tiempo más largo y los bytes descartados.
 Un log de una versión anterior del formato se intenta leer igual, con una advertencia por stderr, porque sus valores pueden ser
 incorrectos ([ADR 0009](../docs/adr/0009-logs-de-versiones-viejas-con-advertencia.md)). Uno de una versión más nueva se rechaza.
 
+**Error conocido:** el tiempo de la placa (`micros()`) vuelve a 0 cada 71,6 min, y el decoder corrige ese salto por separado en
+cada stream. En un log más largo, los streams poco frecuentes (`state`, `calib`) pueden quedar corridos en múltiplos de
+4294,967 s. Hay que corregirlo en un solo reloj, en el orden del archivo, como se hizo en el análisis del
+[primer vuelo](../docs/vuelos/README.md).
+
 ## Ver una placa en vivo
 
 `make monitor` pone el puerto en modo binario y lo conecta al decoder. Para filtrar o guardar, se arma el pipe a mano:
